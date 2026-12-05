@@ -86,7 +86,8 @@
     if (!state.loaded) return;
     $$('.tpl-card').forEach(card => {
       const id = card.dataset.template, accent = id === state.template ? state.accent : tpl.get(id).accent;
-      const data = { ...printData('card', id, accent), customArtwork: false, fontFamily: fonts[tpl.get(id).font] };
+      // Vorlagen zeigen einen neutralen Musternamen, damit die Auswahl wie ein Katalog wirkt
+      const data = { ...printData('card', id, accent), title: 'Musterveranstaltung', customArtwork: false, fontFamily: fonts[tpl.get(id).font] };
       if (id === state.template) data.fontFamily = fonts[state.font];
       tpl.render(data, assets, 300).toBlob(blob => { if (blob) { const img = card.querySelector('img'); if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(blob); } });
     });
@@ -205,7 +206,7 @@
   $('#customArtwork').addEventListener('change', () => { const on = $('#customArtwork').checked; $('#qrPlacement').hidden = !on; $('#qrPlacementLabel').hidden = !on; schedulePreview(); scheduleSave(); });
 
   /* ---------- Eingaben ---------- */
-  ['#eventTitle', ...Object.values(textFields)].forEach(sel => $(sel).addEventListener('input', () => { schedulePreview(); scheduleSave(); if (sel === '#eventTitle') scheduleThumbs(); }));
+  ['#eventTitle', ...Object.values(textFields)].forEach(sel => $(sel).addEventListener('input', () => { schedulePreview(); scheduleSave(); }));
   $('#fontStyle').addEventListener('change', () => { state.font = $('#fontStyle').value; schedulePreview(); scheduleSave(); });
   $('#qrPlacement').addEventListener('change', () => { schedulePreview(); scheduleSave(); });
   $('#occasion').addEventListener('change', () => { state.variant = 0; suggestTexts(); schedulePreview(); scheduleSave(); });
