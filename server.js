@@ -94,7 +94,19 @@ function createApp(options = {}) {
     if(content.subarray(0,5).toString()!=='%PDF-')throw new Error('Stripe hat keine gültige PDF-Rechnung geliefert.');
     return content;
   });
-  if (cfg.STRIPE_SECRET_KEY && !cfg.STRIPE_SECRET_KEY.startsWith('sk_test_')) throw new Error('Phase 1 erlaubt ausschließlich Stripe-Testschlüssel.');
+  const stripeMode = cfg.STRIPE_MODE || 'test';
+  if (!['test', 'live'].includes(stripeMode)) throw new Error('STRIPE_MODE muss test oder live sein.');
+  const stripeLive = stripeMode === 'live';
+  if (stripeLive) {
+    cfg.STRIPE_SECRET_KEY = cfg.STRIPE_LIVE_SECRET_KEY || cfg.STRIPE_SECRET_KEY;
+    cfg.STRIPE_WEBHOOK_SECRET = cfg.STRIPE_LIVE_WEBHOOK_SECRET || cfg.STRIPE_WEBHOOK_SECRET;
+  }
+  if (cfg.STRIPE_SECRET_KEY && !new RegExp(`^(sk|rk)_${stripeMode}_`).test(cfg.STRIPE_SECRET_KEY)) {
+    throw new Error(stripeLive ? 'Der Stripe-Live-Modus benötigt einen Live-Schlüssel.' : 'Der Stripe-Testmodus benötigt einen Testschlüssel.');
+  }
+  if (stripeLive && (!cfg.STRIPE_SECRET_KEY || !cfg.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_'))) {
+    throw new Error('Für Stripe Live sind API-Schlüssel und Webhook-Signatur erforderlich.');
+  }
   const configuredBase = String(cfg.BASE_URL || cfg.RENDER_EXTERNAL_URL || '').trim();
   const platformDomain = String(cfg.SLIPLANE_DOMAIN || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
   const unresolvedBase = /\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/.test(configuredBase);
@@ -288,7 +300,7 @@ function createApp(options = {}) {
   }
   function fulfill(notification) {
     const object=notification.data.object,type=notification.type;
-    if(notification.livemode!==false||object.livemode===true)throw new Error('Live-Webhook gesperrt');
+    if(notification.livemode!==stripeLive||(typeof object.livemode==='boolean'&&object.livemode!==stripeLive))throw new Error('Stripe-Webhook aus abweichendem Zahlungsmodus.');
     if(db.prepare('SELECT 1 FROM webhook_receipts WHERE id=?').get(notification.id))return false;
     const checkoutTypes=new Set(['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired']);
     if(!checkoutTypes.has(type)&&!relevantPaymentEvents.has(type)){db.prepare('INSERT INTO webhook_receipts VALUES (?,?)').run(notification.id,Date.now());return false;}
@@ -467,7 +479,7 @@ function createApp(options = {}) {
     const events=db.prepare(`SELECT e.*, COUNT(p.id) photoCount, COALESCE(SUM(p.bytes),0) storageBytes
       FROM events e LEFT JOIN photos p ON p.event_id=e.id
       WHERE e.owner_id=? AND e.deleted_at IS NULL GROUP BY e.id ORDER BY e.created_at DESC`).all(req.user.id);
-    res.json({events:events.map(e=>{const payment=db.prepare('SELECT id,status,customer_type,paid_at,early_start_requested_at,early_start_acknowledged_at,terms_accepted_at,terms_version,stripe_invoice_id FROM payments WHERE event_id=?').get(e.id);const withdrawal=payment?db.prepare('SELECT submitted_at,status FROM withdrawal_confirmations WHERE payment_id=?').get(payment.id):null;return {...e,priceCents:partnerProgram.eventPriceCents(e),videoAvailable,expires_at:e.event_date?retentionUntil(e):e.expires_at,storageLimitBytes:eventStorageLimit(e,cfg),photoLimit:eventPhotoLimit(e,cfg),checkoutStarted:!!payment,customerType:payment?.customer_type||null,paymentStatus:payment?.status||null,paymentConcludedAt:payment?.paid_at||null,withdrawalSubmittedAt:withdrawal?.submitted_at||null,withdrawalConfirmationStatus:withdrawal?.status||null,earlyStartRequested:!!payment?.early_start_requested_at,earlyStartAcknowledged:!!payment?.early_start_acknowledged_at,termsAccepted:!!payment?.terms_accepted_at,termsVersion:payment?.terms_version||null,hasInvoice:!!payment?.stripe_invoice_id,readOnly:!active(e)&&readable(e),retentionUntil:retentionUntil(e),startsAt:startAt(e),guestUrl:readable(e)?`${baseUrl.origin}/event/${e.id}?token=${e.guest_token}`:null};})});
+    res.json({events:events.map(e=>{const payment=db.prepare('SELECT id,status,customer_type,paid_at,early_start_requested_at,early_start_acknowledged_at,terms_accepted_at,terms_version,stripe_invoice_id FROM payments WHERE event_id=?').get(e.id);const withdrawal=payment?db.prepare('SELECT submitted_at,status FROM withdrawal_confirmations WHERE payment_id=?').get(payment.id):null;return {...e,priceCents:partnerProgram.eventPriceCents(e),videoAvailable,expires_at:e.event_date?retentionUntil(e):e.expires_at,storageLimitBytes:eventStorageLimit(e,cfg),photoLimit:eventPhotoLimit(e,cfg),stripeLive,checkoutStarted:!!payment,customerType:payment?.customer_type||null,paymentStatus:payment?.status||null,paymentConcludedAt:payment?.paid_at||null,withdrawalSubmittedAt:withdrawal?.submitted_at||null,withdrawalConfirmationStatus:withdrawal?.status||null,earlyStartRequested:!!payment?.early_start_requested_at,earlyStartAcknowledged:!!payment?.early_start_acknowledged_at,termsAccepted:!!payment?.terms_accepted_at,termsVersion:payment?.terms_version||null,hasInvoice:!!payment?.stripe_invoice_id,readOnly:!active(e)&&readable(e),retentionUntil:retentionUntil(e),startsAt:startAt(e),guestUrl:readable(e)?`${baseUrl.origin}/event/${e.id}?token=${e.guest_token}`:null};})});
   });
   app.post('/api/events/:eventId/withdrawal',loginRequired,owner,wrap(async(req,res)=>{
     const customerName=String(req.body.customerName||'').trim().replace(/\s+/g,' ');
@@ -582,7 +594,7 @@ function createApp(options = {}) {
     auditPaymentEvent({paymentId:payment.id,source:'manual',eventType:'manual.refund.requested',status:'requested',amountCents:amount,actorEmail:req.user.email,note,details:{refundId,reason}});
     try{
       const refund=await stripe.refunds.create({payment_intent:payment.stripe_payment_intent_id,amount,reason,metadata:{paymentId:payment.id,decisionId:refundId}},{idempotencyKey:`finalsnap-refund-${refundId}`});
-      if(refund.livemode!==false)throw new Error('Live-Erstattung gesperrt');
+      if(refund.livemode!==stripeLive)throw new Error('Stripe-Erstattung aus abweichendem Zahlungsmodus.');
       const status=refund.status==='succeeded'?'succeeded':refund.status==='failed'?'failed':'pending';
       db.prepare('UPDATE refunds SET stripe_refund_id=?,status=?,updated_at=? WHERE id=?').run(refund.id,status,Date.now(),refundId);
       auditPaymentEvent({paymentId:payment.id,source:'manual',eventType:`manual.refund.${status}`,status,amountCents:amount,actorEmail:req.user.email,note,details:{refundId,stripeRefundId:refund.id,reason}});
@@ -605,7 +617,7 @@ function createApp(options = {}) {
     const e=lookup(String(req.body.eventId||''));
     if(!own(req,e))return fail(res,404,'Event nicht gefunden.');
     if(!['pending','trial'].includes(e.status)||e.deleted_at||(e.status==='trial'&&!active(e)))return fail(res,409,'Dieses Event kann nicht bezahlt werden.');
-    if(!stripe||!cfg.STRIPE_WEBHOOK_SECRET)return fail(res,503,'Stripe-Testmodus noch nicht eingerichtet.');
+    if(!stripe||!cfg.STRIPE_WEBHOOK_SECRET)return fail(res,503,'Stripe noch nicht eingerichtet.');
     if(req.body.termsAccepted!==true)return fail(res,400,'Bitte bestätige vor dem Checkout die Leistungsbedingungen.');
     const customerType=['consumer','business'].includes(req.body.customerType)?req.body.customerType:'consumer';
     const earlyStartNeeded=customerType==='consumer'&&!!e.event_date&&startAt(e)<Date.now()+14*86400000;
@@ -620,8 +632,8 @@ function createApp(options = {}) {
     let attempt=db.prepare('SELECT * FROM payment_attempts WHERE payment_id=? ORDER BY attempt_no DESC LIMIT 1').get(payment.id);
     let session=null;
     if(attempt&&attempt.status==='open'&&!attempt.stripe_session_id.startsWith('creating_')){
-      try{session=await stripe.checkout.sessions.retrieve(attempt.stripe_session_id);}catch(error){if(error.code!=='resource_missing')throw error;db.prepare("UPDATE payment_attempts SET status='expired',updated_at=? WHERE id=?").run(Date.now(),attempt.id);attempt=null;}
-      if(session&&session.livemode!==false)throw new Error('Live-Checkout gesperrt');
+      try{session=await stripe.checkout.sessions.retrieve(attempt.stripe_session_id);}catch(error){if(error.code!=='resource_missing'||!attempt.stripe_session_id.startsWith('cs_test_'))throw error;db.prepare("UPDATE payment_attempts SET status='expired',updated_at=? WHERE id=?").run(Date.now(),attempt.id);attempt=null;}
+      if(session&&session.livemode!==stripeLive)throw new Error('Stripe-Checkout aus abweichendem Zahlungsmodus.');
       if(session?.status==='open'&&session.amount_total===price&&payment.amount_cents===price&&session.metadata?.customerType===customerType&&session.metadata?.earlyStartRequest===String(earlyStartNeeded))return res.json({url:session.url||`${baseUrl.origin}/success?session_id=${session.id}`,attempt:attempt.attempt_no});
       if(session?.status==='open'){
         await stripe.checkout.sessions.expire(session.id);
@@ -651,7 +663,7 @@ function createApp(options = {}) {
     const taxEnabled=String(cfg.STRIPE_TAX_ENABLED||'0')==='1';
     const priceData={currency:'eur',unit_amount:payment.amount_cents,tax_behavior:'inclusive',product_data:{name:PLANS.event.label}};
     const productTaxCode=String(cfg.STRIPE_PRODUCT_TAX_CODE||'').trim();
-    if(taxEnabled&&!productTaxCode)return fail(res,503,'Die Steuerkategorie für den Test-Checkout ist noch nicht eingerichtet.');
+    if(taxEnabled&&!productTaxCode)return fail(res,503,'Die Steuerkategorie für den Checkout ist noch nicht eingerichtet.');
     if(taxEnabled)priceData.product_data.tax_code=productTaxCode;
     const checkoutAmount=(payment.amount_cents/100).toFixed(2).replace('.',',');
     const taxDescription=taxEnabled?'inkl. 19 % deutscher USt.':'Steuer ist in diesem Testlauf nicht aktiviert';
@@ -667,7 +679,7 @@ function createApp(options = {}) {
       name_collection:{individual:{enabled:true},business:{enabled:true,optional:true}},
       invoice_creation:{enabled:true},
       line_items:[{price_data:priceData,quantity:1}],
-      custom_text:{submit:{message:`TESTBETRIEB – Es wird kein echtes Geld eingezogen. Gesamtbetrag: ${checkoutAmount} € (${taxDescription}). Testalbum: höchstens 250 MB. Anbieter: Matthias Wendland Fotografie (Einzelunternehmen), Gütersloh.`}},
+      custom_text:{submit:{message:stripeLive?`Einmaliger Gesamtbetrag: ${checkoutAmount} €. Anbieter: Matthias Wendland Fotografie (Einzelunternehmen), Gütersloh.`:`TESTBETRIEB – Es wird kein echtes Geld eingezogen. Gesamtbetrag: ${checkoutAmount} € (${taxDescription}). Testalbum: höchstens 250 MB. Anbieter: Matthias Wendland Fotografie (Einzelunternehmen), Gütersloh.`}},
       metadata:{eventId:e.id,paymentId:payment.id,attemptId:attempt.id,customerType,earlyStartRequest:String(earlyStartNeeded),earlyStartAcknowledged:String(earlyStartNeeded),termsAccepted:'true',termsVersion:TERMS_VERSION},
       success_url:`${baseUrl.origin}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url:`${baseUrl.origin}/dashboard`
@@ -676,8 +688,8 @@ function createApp(options = {}) {
       params.automatic_tax={enabled:true};
     }
     try{session=await stripe.checkout.sessions.create(params,{idempotencyKey:`finalsnap-checkout-${attempt.id}`});}
-    catch(error){console.error('Stripe-Testcheckout fehlgeschlagen:',error.type||error.code||'Stripe-Fehler');return fail(res,502,'Der Test-Checkout konnte gerade nicht geöffnet werden. Es wurde keine Zahlung bestätigt. Bitte versuche es erneut.');}
-    if(session.livemode!==false){console.error('Checkout mit Live-Modus abgewiesen.');return fail(res,503,'Der Checkout wurde aus Sicherheitsgründen blockiert. FinalSnap akzeptiert derzeit nur Stripe-Testzahlungen.');}
+    catch(error){console.error('Stripe-Checkout fehlgeschlagen:',error.type||error.code||'Stripe-Fehler');return fail(res,502,'Der Checkout konnte gerade nicht geöffnet werden. Es wurde keine Zahlung bestätigt. Bitte versuche es erneut.');}
+    if(session.livemode!==stripeLive)return fail(res,503,'Der Stripe-Checkout verwendet den falschen Zahlungsmodus.');
     const now=Date.now();
     db.transaction(()=>{
       db.prepare('UPDATE payments SET customer_type=?,early_start_requested_at=?,early_start_acknowledged_at=?,terms_accepted_at=?,terms_version=? WHERE id=?').run(customerType,earlyStartRequestedAt,earlyStartAcknowledgedAt,now,TERMS_VERSION,payment.id);
@@ -1112,13 +1124,13 @@ function createApp(options = {}) {
         try {
           session=await stripe.checkout.sessions.retrieve(payment.stripe_session_id);
         } catch(error) {
-          // A checkout created in an older Stripe test account cannot be looked up
-          // with the current account's key. Such sessions are test-only legacy data;
-          // mark their attempts stale and let account deletion continue.
-          if(error.code!=='resource_missing') throw error;
+          // Only missing test sessions can be discarded. A missing live session
+          // could still charge if the configured Stripe account changed.
+          if(error.code!=='resource_missing'||!payment.stripe_session_id.startsWith('cs_test_')) throw error;
           db.prepare("UPDATE payment_attempts SET status='expired',updated_at=? WHERE payment_id=? AND status='open'").run(Date.now(),payment.id);
           continue;
         }
+        if(session.livemode!==stripeLive) throw new Error('Stripe-Checkout aus abweichendem Zahlungsmodus.');
         if(session.status==='open') await stripe.checkout.sessions.expire(session.id);
         if(session.payment_status==='paid'&&payment.status!=='paid') db.prepare("UPDATE payments SET status='paid' WHERE id=?").run(payment.id);
       }
@@ -1158,6 +1170,12 @@ function createApp(options = {}) {
     return (async()=>{for(const e of expired) await erase(e);pruneRecords();})();
   }
   const pub=path.join(__dirname,'public');
+  function sendPaymentPage(res,file) {
+    const page=fs.readFileSync(path.join(pub,file),'utf8');
+    const hiddenMode=stripeLive?'test':'live';
+    const hiddenSection=new RegExp(`<!-- stripe-${hiddenMode}-only -->[\\s\\S]*?<!-- /stripe-${hiddenMode}-only -->`,'g');
+    return res.type('html').send(page.replace(hiddenSection,''));
+  }
   app.get('/',(req,res)=>{
     res.set('Content-Security-Policy',[
       "default-src 'self'",
@@ -1174,17 +1192,17 @@ function createApp(options = {}) {
       "style-src 'self' 'unsafe-inline'",
       ...(baseUrl.protocol==='https:'?['upgrade-insecure-requests']:[])
     ].join('; '));
-    res.sendFile(path.join(pub,'landing.html'));
+    sendPaymentPage(res,'landing.html');
   });
   app.get(['/forgot-password','/reset-password'],(req,res)=>res.sendFile(path.join(pub,'password-recovery.html')));
   app.get('/verify-email',(req,res)=>res.sendFile(path.join(pub,'verify-email.html')));
   app.get('/impressum',(req,res)=>res.sendFile(path.join(pub,'impressum.html')));
-  app.get('/datenschutz',(req,res)=>res.sendFile(path.join(pub,'datenschutz.html')));
+  app.get('/datenschutz',(req,res)=>sendPaymentPage(res,'datenschutz.html'));
   app.get('/widerruf',(req,res)=>res.sendFile(path.join(pub,'widerruf.html')));
   app.get('/bedingungen',(req,res)=>res.sendFile(path.join(pub,'bedingungen.html')));
   app.get('/register',(req,res)=>req.user?res.redirect(['event','1m','3m','6m'].includes(req.query.plan)?`/dashboard?plan=${encodeURIComponent(req.query.plan)}`:'/dashboard'):res.sendFile(path.join(pub,'login.html')));
   app.get('/login',(req,res)=>res.sendFile(path.join(pub,'login.html')));
-  app.get('/dashboard',(req,res)=>req.user?res.sendFile(path.join(pub,'dashboard.html')):res.redirect('/login'));
+  app.get('/dashboard',(req,res)=>req.user?sendPaymentPage(res,'dashboard.html'):res.redirect('/login'));
   app.get('/success',(req,res)=>req.user?res.sendFile(path.join(pub,'success.html')):res.redirect('/login'));
   app.locals.paymentAlertTimer=setInterval(()=>{flushPaymentAlerts().catch(error=>console.error('Zahlungsalarme konnten nicht verarbeitet werden:',error.message));flushContractConfirmations().catch(error=>console.error('Vertragsbestätigungen konnten nicht verarbeitet werden:',error.message));flushWithdrawalConfirmations().catch(error=>console.error('Widerrufsbestätigungen konnten nicht verarbeitet werden:',error.message));flushAccountDeletionConfirmations().catch(error=>console.error('Kontolöschungsbestätigungen konnten nicht verarbeitet werden:',error.message));},60000);app.locals.paymentAlertTimer.unref();
   app.get('/event/:eventId/admin',loginRequired,owner,(req,res)=>res.redirect('/dashboard'));

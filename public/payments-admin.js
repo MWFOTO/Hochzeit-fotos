@@ -18,7 +18,7 @@
       const amountLabel=el('label','Erstattungsbetrag in Euro (leer = Restbetrag)');const amount=el('input');amount.type='number';amount.min='0.01';amount.step='0.01';amount.max=((payment.amount_cents-payment.refunded_cents)/100).toFixed(2);amountLabel.append(amount);
       const reasonLabel=el('label','Grund');const reason=el('select');for(const [value,label] of [['requested_by_customer','Kundenanfrage / Widerruf'],['duplicate','Doppelzahlung'],['fraudulent','Betrugsverdacht']]){const option=el('option',label);option.value=value;reason.append(option);}reasonLabel.append(reason);
       const noteLabel=el('label','Entscheidung und Begründung (mindestens 20 Zeichen)');const note=el('input');note.required=true;note.minLength=20;note.maxLength=1000;noteLabel.append(note);
-      const submit=el('button','Erstattung im Stripe-Testmodus auslösen');submit.className='danger';form.append(amountLabel,reasonLabel,noteLabel,submit);
+      const submit=el('button','Erstattung über Stripe auslösen');submit.className='danger';form.append(amountLabel,reasonLabel,noteLabel,submit);
       form.onsubmit=async event=>{event.preventDefault();if(!confirm('Erstattung ausführen? Die Entscheidung wird protokolliert. Auch nach einem bestätigten Vollrefund bleibt das Album bis zum gebuchten Ablaufdatum zugänglich.'))return;submit.disabled=true;try{const data=await api(`/api/admin/payments/${encodeURIComponent(payment.id)}/refunds`,'POST',{amountCents:amount.value?Math.round(Number(amount.value)*100):undefined,reason:reason.value,note:note.value});status.textContent=`Erstattung ${data.refundId}: ${data.status}.${data.message?` ${data.message}`:''}`;await load();}catch(error){status.textContent=error.message;submit.disabled=false;}};
       card.append(form);
     }
