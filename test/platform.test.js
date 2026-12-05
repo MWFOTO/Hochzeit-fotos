@@ -96,6 +96,8 @@ test('Event preparation checklist flags are persisted when design is saved and Q
   let designInfo=(await request('/api/event/checklist-event/design',{user:account})).data;assert.equal(designInfo.design.cardTemplate,'nacht');assert.equal(typeof designInfo.event.status,'string');assert.equal(designInfo.event.priceCents,4990);
   assert.equal((await request('/api/event/checklist-event/design',{method:'PATCH',user:account,body:{design:{title:'Mara & Jonas',occasion:'wedding',theme:'midnight',accent:'#d3ad63',font:'palatino',cardTemplate:'<script>'}}})).status,200);
   designInfo=(await request('/api/event/checklist-event/design',{user:account})).data;assert.equal(designInfo.design.cardTemplate,'nacht');
+  assert.equal((await request('/api/event/checklist-event/design',{method:'PATCH',user:account,body:{design:{title:'',occasion:'wedding',theme:'midnight',accent:'#d3ad63',font:'palatino',cardTemplate:'nacht'}}})).status,200);
+  designInfo=(await request('/api/event/checklist-event/design',{user:account})).data;assert.equal(designInfo.design.title,'');assert.equal(designInfo.event.designSaved,true);
   const loggedOut=await request('/event/checklist-event/design',{headers:{Accept:'text/html'}});assert.equal(loggedOut.status,302);assert.equal(loggedOut.res.headers.get('location'),'/login?next=%2Fevent%2Fchecklist-event%2Fdesign');
   assert.equal((await request('/api/events',{headers:{Accept:'text/html'}})).status,401);
   const qr=await request('/api/event/checklist-event/qr',{user:account});assert.equal(qr.status,200);assert.match(qr.res.headers.get('content-type'),/image\/png/);

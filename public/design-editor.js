@@ -15,6 +15,7 @@
     verdana: 'Verdana, sans-serif', relaxed: '"Trebuchet MS", sans-serif', typewriter: '"Courier New", monospace'
   };
   const occasionLabels = { wedding: 'UNSERE HOCHZEIT', birthday: 'GEBURTSTAG', party: 'UNSERE PARTY', summer: 'SOMMERFEST', company: 'FIRMENFEIER', jubilee: 'JUBILÄUM', graduation: 'ABSCHLUSSFEIER', other: 'UNSERE FEIER' };
+  const SAMPLE_TITLE = 'Musterveranstaltung';
   const formatNames = { tent: 'Tischaufsteller', card: 'QR-Karte', poster: 'Willkommensposter' };
   const swatchColors = ['#b8975a', '#d3ad63', '#7f9a6c', '#c9714c', '#e3a3b4', '#8fb3d9', '#1f3b5c', '#111111', '#ff5d8f', '#49d5e8'];
   const textFields = { kicker: '#cardKicker', invite: '#cardInvite', backKicker: '#cardBackKicker', backInvite: '#cardBackInvite' };
@@ -42,21 +43,24 @@
   /* ---------- Daten der Karte ---------- */
   const address = () => document.querySelector('input[name="address"]:checked')?.value === 'du' ? 'du' : 'ihr';
   function cardTexts() { const out = {}; for (const [key, sel] of Object.entries(textFields)) { const v = $(sel).value.replace(/\s+/g, ' ').trim(); if (v) out[key] = v; } return out; }
+  // Für Vorschau und Druck: leere Felder bekommen die grauen Beispieltexte
+  function cardTextsWithSamples() { const out = {}; for (const [key, sel] of Object.entries(textFields)) { const v = $(sel).value.replace(/\s+/g, ' ').trim(); out[key] = v || $(sel).placeholder; } return out; }
   function printData(format = state.format, template = state.template, accent = state.accent) {
     const date = state.event?.eventDate ? new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${state.event.eventDate}T12:00:00`)) : '';
     return {
       template, accent, format, date,
-      title: $('#eventTitle').value.trim() || 'Euer Album',
+      title: $('#eventTitle').value.trim() || SAMPLE_TITLE,
       occasionLabel: occasionLabels[$('#occasion').value] || occasionLabels.other,
       fontFamily: fonts[state.font] || fonts.classic,
       customArtwork: $('#customArtwork').checked && !!assets.image,
       qrPosition: $('#qrPlacement').value || 'center',
-      ...cardTexts()
+      ...cardTextsWithSamples()
     };
   }
-  function suggestTexts() {
+  // Vorschläge stehen grau als Platzhalter in den Feldern; „Anderer Textvorschlag“ trägt sie ein
+  function suggestTexts(fill) {
     const s = texts.suggest({ occasion: $('#occasion').value, mood: tpl.get(state.template).mood, address: address(), variant: state.variant });
-    for (const [key, sel] of Object.entries(textFields)) $(sel).value = s[key] || '';
+    for (const [key, sel] of Object.entries(textFields)) { $(sel).placeholder = s[key] || ''; if (fill) $(sel).value = s[key] || ''; }
   }
 
   /* ---------- Vorschau ---------- */
@@ -141,7 +145,7 @@
   async function save() {
     try {
       await api(`${endpoint}/design`, 'PATCH', { design: {
-        title: $('#eventTitle').value.trim() || 'Unser Album', occasion: $('#occasion').value,
+        title: $('#eventTitle').value.trim(), occasion: $('#occasion').value,
         theme: tpl.get(state.template).theme, cardTemplate: state.template, accent: state.accent, font: state.font,
         customArtwork: $('#customArtwork').checked, qrPosition: $('#qrPlacement').value, cardText: cardTexts()
       } });
@@ -171,13 +175,16 @@
 
   /* ---------- Downloads ---------- */
   const fullCanvas = () => tpl.render(printData(), assets);
+  function needsName() { if ($('#eventTitle').value.trim() || ($('#customArtwork').checked && assets.image)) return false; $('#downloadStatus').innerHTML = ''; const msg = document.createTextNode('Bitte tragt zuerst in Schritt 2 den Namen für die Karte ein. '); const link = document.createElement('button'); link.type = 'button'; link.className = 'ed-link'; link.dataset.goto = '2'; link.textContent = 'Zu Schritt 2'; $('#downloadStatus').append(msg, link); return true; }
   const toBlob = canvas => new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('Die Datei konnte nicht erstellt werden.')), 'image/png'));
   function download(blob, name) { const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   $('#pngButton').addEventListener('click', async () => {
+    if (needsName()) return;
     try { download(await toBlob(fullCanvas()), `finalsnap-${state.format}.png`); state.downloaded = true; $('#downloadStatus').textContent = 'PNG heruntergeladen.'; }
     catch (error) { $('#downloadStatus').textContent = error.message; }
   });
   $('#pdfButton').addEventListener('click', async () => {
+    if (needsName()) return;
     const button = $('#pdfButton'); button.disabled = true; $('#downloadStatus').textContent = 'Druckfertige PDF wird erstellt …';
     try {
       const form = new FormData(); form.append('design', await toBlob(fullCanvas()), `finalsnap-${state.format}.png`);
@@ -211,7 +218,7 @@
   $('#qrPlacement').addEventListener('change', () => { schedulePreview(); scheduleSave(); });
   $('#occasion').addEventListener('change', () => { state.variant = 0; suggestTexts(); schedulePreview(); scheduleSave(); });
   $$('input[name="address"]').forEach(r => r.addEventListener('change', () => { suggestTexts(); schedulePreview(); scheduleSave(); }));
-  $('#suggestText').addEventListener('click', () => { state.variant++; suggestTexts(); schedulePreview(); scheduleSave(); });
+  $('#suggestText').addEventListener('click', () => { state.variant++; suggestTexts(true); schedulePreview(); scheduleSave(); });
   $$('.fmt-card').forEach(b => b.addEventListener('click', () => {
     state.format = b.dataset.format;
     $$('.fmt-card').forEach(c => { const on = c === b; c.classList.toggle('is-selected', on); c.setAttribute('aria-pressed', String(on)); });
@@ -229,7 +236,8 @@
     $('#backToDashboard').href = dash; $('#laterLink').href = dash; $('#overviewLink').href = dash;
     $('#bookingLink').href = `${dash}&buchen=1`;
     if (event.priceCents) $('#priceLabel').textContent = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(event.priceCents / 100);
-    $('#eventTitle').value = design.title || event.title || '';
+    // Felder starten leer mit grauen Beispielen; nur selbst gespeicherte Eingaben werden angezeigt
+    $('#eventTitle').value = event.designSaved ? (design.title || '') : '';
     $('#occasion').value = design.occasion || 'other';
     state.font = fonts[design.font] ? design.font : 'palatino'; $('#fontStyle').value = state.font;
     $('#customArtwork').checked = !!design.customArtwork;
@@ -239,8 +247,8 @@
     if (/^(DU|DEIN|TEILE DEINE)/.test(savedTexts.backKicker || '') || /\b(du|dein|deine|teile)\b/i.test(savedTexts.invite || '')) $('input[name="address"][value="du"]').checked = true;
     chooseTemplate(design.cardTemplate || 'verlauf', false);
     setAccent(design.accent || tpl.get(state.template).accent, false);
-    if (Object.keys(savedTexts).length) for (const [key, sel] of Object.entries(textFields)) $(sel).value = savedTexts[key] || '';
-    else suggestTexts();
+    suggestTexts();
+    if (event.designSaved) for (const [key, sel] of Object.entries(textFields)) $(sel).value = savedTexts[key] || '';
     for (const [id, p] of [['#qrOnlyPng', '/qr'], ['#qrOnlySvg', '/qr.svg'], ['#qrOnlyPdf', '/qr.pdf']]) $(id).href = `${endpoint}${p}`;
     assets.qr = await blobImage(`${endpoint}/qr`);
     if (design.hasCover) { try { assets.image = await blobImage(`${endpoint}/design-cover`); $('#uploadFilename').textContent = '✓ Eigenes Bild gespeichert'; $('#customArtwork').disabled = false; } catch {} }

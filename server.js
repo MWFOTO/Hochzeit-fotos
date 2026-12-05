@@ -730,7 +730,7 @@ function createApp(options = {}) {
   }
   app.get('/api/event/:eventId/design',loginRequired,owner,(req,res)=>{
     if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
-    res.json({event:{id:req.event.id,title:req.event.title,eventDate:req.event.event_date,status:req.event.status,priceCents:partnerProgram.eventPriceCents(req.event)},design:publicDesign(req.event)});
+    res.json({event:{id:req.event.id,title:req.event.title,eventDate:req.event.event_date,status:req.event.status,priceCents:partnerProgram.eventPriceCents(req.event),designSaved:Number(req.event.design_saved)===1},design:publicDesign(req.event)});
   });
   app.patch('/api/event/:eventId/design',loginRequired,owner,(req,res)=>{
     if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
@@ -741,7 +741,7 @@ function createApp(options = {}) {
     const theme=String(value.theme||'');
     const accent=String(value.accent||'');
     const font=String(value.font||'');
-    if(!title||title.length>80||!['wedding','birthday','party','summer','company','jubilee','graduation','other'].includes(occasion)||!['afterglow','midnight','garden'].includes(theme)||!/^#[0-9a-f]{6}$/i.test(accent)||!['classic','palatino','modern','verdana','relaxed','typewriter'].includes(font))return fail(res,400,'Bitte prüfe Titel, Anlass, Vorlage, Farbe und Schrift.');
+    if(title.length>80||!['wedding','birthday','party','summer','company','jubilee','graduation','other'].includes(occasion)||!['afterglow','midnight','garden'].includes(theme)||!/^#[0-9a-f]{6}$/i.test(accent)||!['classic','palatino','modern','verdana','relaxed','typewriter'].includes(font))return fail(res,400,'Bitte prüfe Titel, Anlass, Vorlage, Farbe und Schrift.');
     const qrPosition=['center','lowerCenter','lowerRight'].includes(value.qrPosition)?value.qrPosition:'center';
     const cardTemplate=CARD_TEMPLATES.includes(value.cardTemplate)?value.cardTemplate:(readDesign(req.event).cardTemplate||'verlauf');
     const design={...readDesign(req.event),title,occasion,theme,accent,font,customArtwork:value.customArtwork===true,qrPosition,cardText:cardText(value.cardText),cardTemplate};
