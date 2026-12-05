@@ -221,7 +221,7 @@ function createApp(options = {}) {
         const invoiceUrl=new URL(invoice.invoice_pdf);
         if(invoiceUrl.protocol!=='https:'||!['invoice.stripe.com','pay.stripe.com'].includes(invoiceUrl.hostname))throw new Error('Stripe hat keinen gültigen sicheren Rechnungslink geliefert.');
         const invoicePdf=await invoicePdfFetcher(invoice.invoice_pdf);
-        const receiptPdf=createPaymentReceipt({invoice,isTestMode:invoice.livemode===false});
+        const receiptPdf=await createPaymentReceipt({invoice,isTestMode:invoice.livemode===false});
         const message=createContractConfirmation({confirmation,baseUrl:baseUrl.origin,storageLimitBytes:eventStorageLimit({status:confirmation.event_status,event_date:confirmation.event_date,created_at:confirmation.created_at},cfg),invoiceNumber:invoice.number,invoiceUrl:invoice.invoice_pdf,isTestMode:invoice.livemode===false});
         const safeInvoiceName=String(invoice.number||confirmation.album_id).replace(/[^a-zA-Z0-9_-]/g,'-');
         await mailer({to:confirmation.recipient,...message,attachments:[
