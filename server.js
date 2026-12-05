@@ -164,6 +164,8 @@ function createApp(options = {}) {
     }
     return out;
   };
+  // Kartenvorlagen des Design-Editors (public/card-templates.js)
+  const CARD_TEMPLATES=['verlauf','klassik','botanik','minimal','nacht','boho','aquarell','konfetti','winter','foto'];
   const publicDesign = e => {
     const design=readDesign(e);
     return {
@@ -175,6 +177,7 @@ function createApp(options = {}) {
       customArtwork:design.customArtwork===true,
       qrPosition:['center','lowerCenter','lowerRight'].includes(design.qrPosition)?design.qrPosition:'center',
       cardText:cardText(design.cardText),
+      cardTemplate:CARD_TEMPLATES.includes(design.cardTemplate)?design.cardTemplate:'verlauf',
       hasCover:typeof design.coverFilename==='string'&&/^[a-z0-9-]+\.jpg$/.test(design.coverFilename)
     };
   };
@@ -377,7 +380,7 @@ function createApp(options = {}) {
   const uploadLimit=rateLimit({windowMs:60*1000,limit:120,standardHeaders:'draft-8',legacyHeaders:false,keyGenerator:req=>`${ipKeyGenerator(req.ip)}:${req.guestTokenHash||req.user?.id||'guest'}`});
   const guestbookLimit=rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-8',legacyHeaders:false});
   const experienceReviewLimit=rateLimit({windowMs:6*60*60*1000,limit:3,standardHeaders:'draft-8',legacyHeaders:false});
-  function loginRequired(req,res,next) { if(!req.user) return fail(res,401,'Bitte anmelden.'); if(deletingUsers.has(req.user.id)) return fail(res,409,'Kontolöschung läuft. Bitte kurz warten.'); next(); }
+  function loginRequired(req,res,next) { if(!req.user){ if(req.method==='GET'&&!req.path.startsWith('/api/')&&req.accepts(['html','json'])==='html')return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`); return fail(res,401,'Bitte anmelden.'); } if(deletingUsers.has(req.user.id)) return fail(res,409,'Kontolöschung läuft. Bitte kurz warten.'); next(); }
   async function passwordHash(password,salt=random()) {return `${salt}:${(await scrypt(password,salt,64)).toString('hex')}`;}
   function startSession(req,res,user) {
     const token=random(), csrf=random();
@@ -727,7 +730,7 @@ function createApp(options = {}) {
   }
   app.get('/api/event/:eventId/design',loginRequired,owner,(req,res)=>{
     if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
-    res.json({event:{id:req.event.id,title:req.event.title,eventDate:req.event.event_date},design:publicDesign(req.event)});
+    res.json({event:{id:req.event.id,title:req.event.title,eventDate:req.event.event_date,status:req.event.status,priceCents:partnerProgram.eventPriceCents(req.event)},design:publicDesign(req.event)});
   });
   app.patch('/api/event/:eventId/design',loginRequired,owner,(req,res)=>{
     if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
@@ -740,7 +743,8 @@ function createApp(options = {}) {
     const font=String(value.font||'');
     if(!title||title.length>80||!['wedding','birthday','party','summer','company','jubilee','graduation','other'].includes(occasion)||!['afterglow','midnight','garden'].includes(theme)||!/^#[0-9a-f]{6}$/i.test(accent)||!['classic','palatino','modern','verdana','relaxed','typewriter'].includes(font))return fail(res,400,'Bitte prüfe Titel, Anlass, Vorlage, Farbe und Schrift.');
     const qrPosition=['center','lowerCenter','lowerRight'].includes(value.qrPosition)?value.qrPosition:'center';
-    const design={...readDesign(req.event),title,occasion,theme,accent,font,customArtwork:value.customArtwork===true,qrPosition,cardText:cardText(value.cardText)};
+    const cardTemplate=CARD_TEMPLATES.includes(value.cardTemplate)?value.cardTemplate:(readDesign(req.event).cardTemplate||'verlauf');
+    const design={...readDesign(req.event),title,occasion,theme,accent,font,customArtwork:value.customArtwork===true,qrPosition,cardText:cardText(value.cardText),cardTemplate};
     db.prepare('UPDATE events SET design_json=?,design_saved=1 WHERE id=?').run(JSON.stringify(design),req.event.id);
     res.json({success:true,design:publicDesign(lookup(req.event.id))});
   });
@@ -1234,7 +1238,7 @@ function createApp(options = {}) {
     res.sendFile(path.join(pub,'video-grussbox.html'));
   });
   // Only intended public assets; source code and generic HTML routes cannot bypass guards.
-  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
+  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
   for(const file of ['hero-handy.webp','gast-filmt-tanz.webp','gaeste-oldtimer.webp','gast-handy-garten.webp','gaeste-gruppe.webp','paar-oldtimer.webp','ringe-haende.webp','gaestefoto-torte.webp','paar-nah.webp','braut-lacht.webp','paar-lacht.webp','paar-bruecke.webp']) app.get(`/landing-img/${file}`,(req,res)=>{res.set('Cache-Control','public, max-age=604800');res.sendFile(path.join(pub,'landing-img',file));});
   for(const file of ['qr-einladung.webp','fotos-sammeln.webp','live-diashow.webp','hochzeit-party.webp','geburtstag.webp','party.webp','why-finalsnap-poster.jpg']) app.get(`/preview-assets/${file}`,(req,res)=>res.sendFile(path.join(pub,'preview-assets',file)));
   for(const file of ['finalsnap-mascot-landscape-poster.jpg','finalsnap-mascot-landscape.mp4','finalsnap-erklaervideo.mp4','finalsnap-erklaervideo-poster.webp']) app.get(`/animations/${file}`,(req,res)=>res.sendFile(path.join(pub,'animations',file)));

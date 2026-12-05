@@ -47,7 +47,7 @@
       e.preventDefault();
       if(registering && password.value!==confirmation.value){report(new Error('Die Passwörter stimmen nicht überein.'));confirmation.focus();return;}
       const button=document.getElementById('auth-submit');button.disabled=true;
-      try{await api(`/api/auth/${registering?'register':'login'}`,'POST',{email:document.getElementById('email').value,password:password.value});const event=new URLSearchParams(location.search).get('event');location.href=event?`/dashboard?event=${encodeURIComponent(event)}`:selectedPlan==='event'?`/dashboard?plan=${encodeURIComponent(selectedPlan)}`:'/dashboard';}catch(err){report(err);button.disabled=false;}
+      try{await api(`/api/auth/${registering?'register':'login'}`,'POST',{email:document.getElementById('email').value,password:password.value});const event=new URLSearchParams(location.search).get('event');const next=new URLSearchParams(location.search).get('next');if(next&&/^\/(?:event\/[a-z0-9_-]+\/design|dashboard)(?:[?#]|$)/.test(next)){location.href=next;return;}location.href=event?`/dashboard?event=${encodeURIComponent(event)}`:selectedPlan==='event'?`/dashboard?plan=${encodeURIComponent(selectedPlan)}`:'/dashboard';}catch(err){report(err);button.disabled=false;}
     };return;
   }
 
@@ -124,7 +124,7 @@
       };
       let chooser=null;
       if(['pending','trial'].includes(event.status)&&!event.readOnly){
-        chooser=element('details');chooser.className='upgrade-panel';chooser.open=reopenChooserFor===event.id;if(chooser.open)reopenChooserFor=null;chooser.append(element('summary','Paket & Buchung'));
+        chooser=element('details');chooser.className='upgrade-panel';chooser.open=reopenChooserFor===event.id;if(chooser.open){reopenChooserFor=null;setTimeout(()=>chooser.scrollIntoView({behavior:'smooth',block:'start'}),120);}chooser.append(element('summary','Paket & Buchung'));
         chooser.append(element('p',`Kostenlos testen braucht keine Zahlung: Bis zu 25 Fotos kannst du direkt über „Fotos verwalten“ hochladen. Der Endpreis beträgt ${new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format((event.priceCents||4990)/100)} inkl. 19 % USt. für Privat- und Geschäftskunden. ${event.stripeLive?'Du bezahlst einmalig über Stripe.':'„Testzahlung starten“ öffnet den Stripe-Testcheckout. Es wird kein echtes Geld eingezogen.'}`));
         const buyerLabel=element('label','Kauf als');const buyerType=element('select');for(const [value,label] of [['consumer','Privatkunde'],['business','Geschäftskunde']]){const option=element('option',label);option.value=value;buyerType.append(option);}buyerType.value=event.customerType||'consumer';buyerLabel.append(buyerType);chooser.append(buyerLabel);
         const termsLabel=element('label');termsLabel.className='check-label';const termsAcceptance=element('input');termsAcceptance.type='checkbox';termsAcceptance.checked=event.termsAccepted&&event.termsVersion===TERMS_VERSION;const termsText=document.createTextNode(' Ich habe die ');const termsLink=element('a','Leistungsbedingungen');termsLink.href='/bedingungen';termsLink.target='_blank';termsLink.rel='noopener';termsLabel.append(termsAcceptance,termsText,termsLink,document.createTextNode(' gelesen und akzeptiere sie.'));
@@ -230,6 +230,8 @@
   }
   document.getElementById('close-manager').onclick=()=>{document.getElementById('photo-manager').hidden=true;};
   activeEvent=new URLSearchParams(location.search).get('event');
+  // Aus dem Design-Editor: „Album freischalten“ öffnet direkt Paket & Buchung
+  if(activeEvent&&new URLSearchParams(location.search).get('buchen')==='1')reopenChooserFor=activeEvent;
   document.getElementById('logout').onclick=()=>api('/api/auth/logout','POST').then(()=>location.href='/login').catch(report);
   const deleteAccountForm=document.getElementById('delete-account-form');
   deleteAccountForm.onsubmit=async e=>{

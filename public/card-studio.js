@@ -1,42 +1,12 @@
 /**
- * FinalSnap Karten-Assistent (card-studio.js)
- * Gestaltet von Claude, 26.11.2026.
+ * FinalSnap Textvorschläge für Karten (card-studio.js)
+ * Gestaltet von Claude, 26.11.2026, umgebaut am 05.12.2026.
  *
- * Führt im Design-Editor mit fünf kurzen Fragen zur fertigen Tischkarte.
- * Alles passiert im Browser: Texte kommen aus einer kuratierten Textbaustein-Bibliothek
- * (nach Anlass, Stimmung und Anrede). Es werden keine Daten an Dritte übertragen.
- * Der echte QR-Code wird automatisch eingesetzt (design-editor.js).
+ * Kuratierte Textbausteine nach Anlass, Stimmung und Anrede.
+ * Alles passiert im Browser. Es werden keine Daten an andere Dienste übertragen.
  */
 (function () {
   'use strict';
-
-  var $ = function (sel) { return document.querySelector(sel); };
-  var root = $('#card-assistant');
-  if (!root) return;
-
-  var steps = Array.prototype.slice.call(root.querySelectorAll('.cs-step'));
-  var dots = Array.prototype.slice.call(root.querySelectorAll('.cs-dots li'));
-  var next = $('#cs-next'), back = $('#cs-back'), status = $('#cs-status');
-  var result = $('#cs-result'), nav = $('#cs-nav');
-  var current = 0;
-  var variant = 0;
-  var busy = false;
-
-  /* ---------- Gestaltung ---------- */
-  var PALETTES = {
-    sage: { accent: '#a8bf83', name: 'Salbeigrün' },
-    gold: { accent: '#d3ad63', name: 'Gold' },
-    rose: { accent: '#e8a9b8', name: 'Rosé' },
-    terracotta: { accent: '#d9825b', name: 'Terrakotta' },
-    neon: { accent: '#49d5e8', name: 'Türkis' }
-  };
-  var MOODS = {
-    elegant: { theme: 'garden', font: 'palatino', label: 'Elegant', fontName: 'zeitloser Palatino-Schrift' },
-    romantic: { theme: 'afterglow', font: 'classic', label: 'Romantisch', fontName: 'geschwungener Georgia-Schrift' },
-    playful: { theme: 'afterglow', font: 'relaxed', label: 'Verspielt', fontName: 'lockerer Schrift' },
-    modern: { theme: 'midnight', font: 'modern', label: 'Modern', fontName: 'klarer, moderner Schrift' },
-    natural: { theme: 'garden', font: 'relaxed', label: 'Natürlich', fontName: 'leichter, freundlicher Schrift' }
-  };
 
   /* ---------- Textbausteine ---------- */
   // Kleine Zeile über dem Titel – je Anlass mehrere Varianten
@@ -87,89 +57,21 @@
     }
   };
 
-  function pick(list, offset) { return list[(variant + (offset || 0)) % list.length]; }
-  function checked(name) { var el = root.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : ''; }
+  function pick(list, n) { return list[((n % list.length) + list.length) % list.length]; }
 
-  function show(index) {
-    current = Math.max(0, Math.min(index, steps.length - 1));
-    steps.forEach(function (s, i) { s.hidden = i !== current; });
-    dots.forEach(function (d, i) { d.classList.toggle('is-done', i < current); d.classList.toggle('is-current', i === current); });
-    back.hidden = current === 0;
-    next.textContent = current === steps.length - 1 ? 'Entwurf erstellen ✦' : 'Weiter';
-    status.textContent = '';
-  }
-
-  function suggestion() {
-    var occasion = window.fsEditor ? window.fsEditor.occasion : 'other';
-    var moodKey = checked('cs-mood') || 'elegant';
-    var mood = MOODS[moodKey] || MOODS.elegant;
-    var palette = PALETTES[checked('cs-palette')] || PALETTES.sage;
-    var address = checked('cs-address') === 'du' ? 'du' : 'ihr';
-    var own = ($('#cs-own') && $('#cs-own').value.replace(/\s+/g, ' ').trim()) || '';
-    var kickers = (KICKERS[occasion] || KICKERS.other)[address];
-    var invites = (INVITES[moodKey] || INVITES.elegant)[address];
-    var backTexts = BACK[address];
-    return {
-      title: $('#cs-hosts').value.trim(),
-      kicker: pick(kickers),
-      invite: own || pick(invites),
-      // Rückseite bewusst versetzt, damit Vorder- und Rückseite nicht gleich klingen
-      backKicker: pick(backTexts.kicker, 1),
-      backInvite: own ? pick(invites) : pick(backTexts.invite, 1),
-      theme: mood.theme, accent: palette.accent, font: mood.font, qrPosition: 'center',
-      note: mood.label + ' in ' + palette.name + ', mit ' + mood.fontName + '. Der QR-Code ist schon eingesetzt.'
-    };
-  }
-
-  async function generate() {
-    if (busy || !window.fsEditor) return;
-    if (!$('#cs-hosts').value.trim()) { show(0); status.textContent = 'Bitte sag mir zuerst, wer feiert.'; $('#cs-hosts').focus(); return; }
-    busy = true; next.disabled = true; $('#cs-again').disabled = true;
-    root.classList.add('is-busy');
-    status.textContent = 'Entwurf wird erstellt …';
-    var s = suggestion();
-    var saved = true;
-    try {
-      window.fsEditor.apply(s);
-      await window.fsEditor.save();
-    } catch (error) {
-      saved = false;
-      status.textContent = (error && error.message) || 'Der Entwurf konnte nicht gespeichert werden.';
+  window.fsTexts = {
+    suggest: function (opts) {
+      var occasion = KICKERS[opts.occasion] ? opts.occasion : 'other';
+      var mood = INVITES[opts.mood] ? opts.mood : 'elegant';
+      var address = opts.address === 'du' ? 'du' : 'ihr';
+      var n = opts.variant || 0;
+      return {
+        kicker: pick(KICKERS[occasion][address], n),
+        invite: pick(INVITES[mood][address], n),
+        // Rückseite bewusst versetzt, damit Vorder- und Rückseite nicht gleich klingen
+        backKicker: pick(BACK[address].kicker, n + 1),
+        backInvite: pick(BACK[address].invite, n + 1)
+      };
     }
-    var preview = await window.fsEditor.renderPreview();
-    $('#cs-preview').hidden = !preview;
-    if (preview) $('#cs-preview').src = preview;
-    $('#cs-note').textContent = s.note;
-    steps.forEach(function (step) { step.hidden = true; });
-    root.querySelector('.cs-dots').hidden = true;
-    nav.hidden = true;
-    result.hidden = false;
-    if (saved) status.textContent = 'Entwurf gespeichert.';
-    root.classList.remove('is-busy');
-    busy = false; next.disabled = false; $('#cs-again').disabled = false;
-    $('#cs-note').setAttribute('tabindex', '-1');
-    $('#cs-note').focus({ preventScroll: true });
-  }
-
-  next.addEventListener('click', function () {
-    if (current === 0 && !$('#cs-hosts').value.trim()) { status.textContent = 'Bitte sag mir zuerst, wer feiert.'; $('#cs-hosts').focus(); return; }
-    if (current < steps.length - 1) show(current + 1); else generate();
-  });
-  back.addEventListener('click', function () { show(current - 1); });
-  $('#cs-hosts').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); next.click(); } });
-  $('#cs-again').addEventListener('click', function () { variant++; generate(); });
-  $('#cs-restart').addEventListener('click', function () {
-    result.hidden = true; nav.hidden = false; root.querySelector('.cs-dots').hidden = false; show(0);
-  });
-  $('#cs-edit').addEventListener('click', function () {
-    var section = $('#card-texts');
-    if (section) { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); var f = $('#cardInvite'); if (f) f.focus({ preventScroll: true }); }
-  });
-
-  document.addEventListener('finalsnap:editor-ready', function (e) {
-    var hosts = $('#cs-hosts');
-    if (hosts && !hosts.value && e.detail && e.detail.title) hosts.value = e.detail.title;
-  });
-
-  show(0);
+  };
 })();
