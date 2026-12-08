@@ -1184,14 +1184,14 @@ function createApp(options = {}) {
     res.set('Content-Security-Policy',[
       "default-src 'self'",
       "base-uri 'self'",
-      "connect-src 'self' https://*.trustpilot.com",
+      "connect-src 'self' https://*.trustpilot.com https://www.facebook.com https://connect.facebook.net",
       "font-src 'self' https: data:",
       "form-action 'self'",
       "frame-ancestors 'self'",
-      "frame-src https://*.trustpilot.com https://www.youtube-nocookie.com",
-      "img-src 'self' data: blob: https://*.trustpilot.com",
+      "frame-src https://*.trustpilot.com https://www.facebook.com https://connect.facebook.net https://www.youtube-nocookie.com",
+      "img-src 'self' data: blob: https://*.trustpilot.com https://www.facebook.com https://connect.facebook.net",
       "object-src 'none'",
-      "script-src 'self' https://widget.trustpilot.com",
+      "script-src 'self' https://widget.trustpilot.com https://connect.facebook.net",
       "script-src-attr 'none'",
       "style-src 'self' 'unsafe-inline'",
       ...(baseUrl.protocol==='https:'?['upgrade-insecure-requests']:[])
