@@ -242,9 +242,15 @@
 
   <footer class="site-footer lp-footer">
     <span>FinalSnap · Alle Fotos eurer Gäste. In einem Album.</span>
-    <span><a href="/partner">Dienstleister finden</a> · <a href="/partner/anmelden">Partner werden</a> · <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a> · <a href="/bedingungen">Leistungsbedingungen</a> · <a href="mailto:info@finalsnap.de">Kontakt</a></span>
+    <span><a href="/?cookies=1" id="marketing-settings">Cookie-Einstellungen</a> · <a href="/partner">Dienstleister finden</a> · <a href="/partner/anmelden">Partner werden</a> · <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a> · <a href="/bedingungen">Leistungsbedingungen</a> · <a href="mailto:info@finalsnap.de">Kontakt</a></span>
   </footer>
 
+  <aside id="marketing-choice" hidden aria-label="Optionale Werbung" style="position:fixed;inset:auto 0 0;z-index:9999;background:white;color:#211733;padding:1rem;box-shadow:0 0 24px #0003;max-height:75vh;overflow:auto;text-align:center">
+    <strong>Werbung mit Meta messen?</strong>
+    <p>Mit deiner Zustimmung lädt FinalSnap auf der Startseite den Meta Pixel. Meta erhält Seitenaufruf, IP-Adresse, Browserdaten und Cookie-IDs für Werbemessung und personalisierte Werbung, auch in den USA. Freiwillig, jederzeit über Cookie-Einstellungen widerrufbar. <a href="/datenschutz" style="color:#53259a">Datenschutz</a></p>
+    <button class="button primary" type="button" id="marketing-no">Ablehnen</button>
+    <button class="button primary" type="button" id="marketing-yes">Zustimmen</button>
+  </aside>
   <script src="/landing.js"></script>
 </body>
 </html>
