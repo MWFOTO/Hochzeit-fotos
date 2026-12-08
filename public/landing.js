@@ -212,3 +212,47 @@ if ('IntersectionObserver' in window) {
 } else {
   supportingVideos.forEach(activateVideo);
 }
+
+// Independent of legacy external media consent. Only the public home page.
+(() => {
+  const box = document.getElementById('marketing-choice');
+  if (!box || location.pathname !== '/' || !['www.finalsnap.de','finalsnap.de'].includes(location.hostname) || location.protocol !== 'https:') return;
+  const key = 'fs_meta_v1';
+  const read = () => document.cookie.match(/(?:^|;\s*)fs_meta_v1=(yes|no)(?:;|$)/)?.[1];
+  const settings = document.getElementById('marketing-settings');
+  const open = () => { box.hidden = false; document.getElementById('marketing-no').focus({preventScroll:true}); };
+  settings.addEventListener('click', e => { e.preventDefault(); open(); });
+  function track() {
+    if (read() !== 'yes' || window.fbq || location.hash || [...new URLSearchParams(location.search).keys()].some(k => !/^(fbclid|utm_(source|medium|campaign|content|term))$/.test(k))) return;
+    if (document.referrer && (new URL(document.referrer).pathname !== '/' || new URL(document.referrer).search || new URL(document.referrer).hash)) return;
+    const q = window.fbq = window._fbq = function() {
+      if (q.callMethod) q.callMethod.apply(q, arguments);
+      else q.queue.push(arguments);
+    };
+    q.push = q; q.loaded = true; q.version = '2.0'; q.queue = [];
+    const pixel = '2296479947257793';
+    q('set', 'autoConfig', false, pixel);
+    q('init', pixel);
+    q('trackSingle', pixel, 'PageView');
+    const script = document.createElement('script');
+    script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    script.async = true;
+    document.head.appendChild(script);
+  }
+  function choose(value) {
+    document.cookie = key + '=' + value + '; Max-Age=15552000; Path=/; Secure; SameSite=Lax';
+    box.hidden = true;
+    if (value === 'yes') return track();
+    if (window.fbq) window.fbq('consent','revoke');
+    for (const name of ['_fbp','_fbc']) {
+      for (const scope of ['', '; Domain=finalsnap.de','; Domain=' + location.hostname]) {
+        document.cookie = name + '=; Max-Age=0; Path=/; Secure' + scope;
+      }
+    }
+    if (window.fbq && read() !== 'yes') location.reload();
+  }
+  document.getElementById('marketing-no').onclick = () => choose('no');
+  document.getElementById('marketing-yes').onclick = () => choose('yes');
+  if (!read() || openCookieSettings) box.hidden = false;
+  else track();
+})();
