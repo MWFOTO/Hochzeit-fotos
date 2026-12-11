@@ -62,7 +62,7 @@ function setupPartnerTables(db) {
     if (!columns.has(name)) db.exec(`ALTER TABLE events ADD COLUMN ${name} ${type}`);
 }
 
-function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, loginRequired, owner, paymentAdminRequired, adminEmails, basePriceCents }) {
+function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, loginRequired, owner, partnerAdminRequired, adminEmails, basePriceCents }) {
   setupPartnerTables(db);
   const signupLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false });
   const referralLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false });
@@ -111,7 +111,7 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
   const pub = path.join(__dirname, 'public');
   app.get('/partner', (req, res) => res.sendFile(path.join(pub, 'partner.html')));
   app.get('/partner/anmelden', (req, res) => res.sendFile(path.join(pub, 'partner-signup.html')));
-  app.get('/ops/partners', paymentAdminRequired, (req, res) => res.sendFile(path.join(pub, 'partners-admin.html')));
+  app.get('/ops/partners', partnerAdminRequired, (req, res) => res.sendFile(path.join(pub, 'partners-admin.html')));
 
   app.get('/api/partners', (req, res) => {
     const postcode = String(req.query.plz || '').trim();
@@ -153,7 +153,7 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
   }));
 
   // ---- Verwaltung ----
-  app.get('/api/admin/partners', paymentAdminRequired, (req, res) => {
+  app.get('/api/admin/partners', partnerAdminRequired, (req, res) => {
     const rows = db.prepare("SELECT * FROM partners WHERE status<>'deleted' ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, created_at DESC").all();
     const stats = db.prepare(`SELECT e.referral_partner_id id, COUNT(*) referred,
       SUM(CASE WHEN p.status='paid' THEN 1 ELSE 0 END) paid
@@ -164,12 +164,12 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
       return { ...publicPartner(p), logoUrl: p.logo ? `/api/admin/partners/${encodeURIComponent(p.id)}/logo?v=${p.updated_at}` : null, contactName: p.contact_name, email: p.email, phone: p.phone, status: p.status, referralCode: p.referral_code, createdAt: p.created_at, approvedAt: p.approved_at, referred: Number(s.referred || 0), paid: Number(s.paid || 0), commissionCents: Number(s.paid || 0) * PARTNER_COMMISSION_CENTS };
     }) });
   });
-  app.get('/api/admin/partners/:partnerId/logo', paymentAdminRequired, (req, res) => {
+  app.get('/api/admin/partners/:partnerId/logo', partnerAdminRequired, (req, res) => {
     const partner = db.prepare('SELECT logo FROM partners WHERE id=?').get(req.params.partnerId);
     if (!partner?.logo) return fail(res, 404, 'Kein Logo vorhanden.');
     res.type('webp').send(partner.logo);
   });
-  app.patch('/api/admin/partners/:partnerId', paymentAdminRequired, wrap(async (req, res) => {
+  app.patch('/api/admin/partners/:partnerId', partnerAdminRequired, wrap(async (req, res) => {
     const partner = partnerById(req.params.partnerId);
     if (!partner) return fail(res, 404, 'Partner nicht gefunden.');
     const body = req.body || {};
@@ -202,7 +202,7 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
     }
     res.json({ success: true });
   }));
-  app.delete('/api/admin/partners/:partnerId', paymentAdminRequired, (req, res) => {
+  app.delete('/api/admin/partners/:partnerId', partnerAdminRequired, (req, res) => {
     const partner = partnerById(req.params.partnerId);
     if (!partner) return fail(res, 404, 'Partner nicht gefunden.');
     db.transaction(() => {

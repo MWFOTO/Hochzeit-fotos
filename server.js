@@ -143,6 +143,7 @@ function createApp(options = {}) {
   }
   const stripe = options.stripe || (cfg.STRIPE_SECRET_KEY ? new Stripe(cfg.STRIPE_SECRET_KEY) : null);
   const paymentAdminEmails=new Set(String(cfg.PAYMENT_ADMIN_EMAILS||'').split(',').map(email=>email.trim().toLowerCase()).filter(Boolean));
+  const partnerAdminEmails=new Set(String(cfg.PARTNER_ADMIN_EMAILS||cfg.PAYMENT_ADMIN_EMAILS||'').split(',').map(email=>email.trim().toLowerCase()).filter(Boolean));
   const app = express();
   if (cfg.TRUST_PROXY === '1') app.set('trust proxy', 1);
   app.use(helmet({contentSecurityPolicy:{directives:{'script-src':["'self'"], 'script-src-attr':["'none'"], 'img-src':["'self'",'data:','blob:'], 'upgrade-insecure-requests': baseUrl.protocol === 'https:' ? [] : null}}}));
@@ -411,7 +412,7 @@ function createApp(options = {}) {
   }));
   app.get('/api/auth/me',loginRequired,(req,res)=>{
     const profile=db.prepare('SELECT display_name,email_verified_at FROM users WHERE id=?').get(req.user.id);
-    res.json({user:{...req.user,displayName:profile?.display_name||''},csrf:req.session.csrf,emailVerified:!!profile?.email_verified_at,emailDeliveryAvailable:!!mailer});
+    res.json({user:{...req.user,displayName:profile?.display_name||''},csrf:req.session.csrf,emailVerified:!!profile?.email_verified_at,emailDeliveryAvailable:!!mailer,canManagePartners:!!profile?.email_verified_at&&partnerAdminEmails.has(String(req.user.email||'').toLowerCase())});
   });
   app.patch('/api/auth/profile',loginRequired,(req,res)=>{
     const displayName=String(req.body.displayName||'').trim().replace(/\s+/g,' ');
@@ -536,7 +537,16 @@ function createApp(options = {}) {
     if(!user?.email_verified_at||!paymentAdminEmails.has(String(req.user.email||'').toLowerCase()))return fail(res,403,'Kein Zugriff auf die Zahlungsverwaltung.');
     next();
   }
-  const partnerProgram=createPartnerProgram({app,db,cfg,baseUrl,mailer,fail,wrap,loginRequired,owner,paymentAdminRequired,adminEmails:[...paymentAdminEmails],basePriceCents:PLANS.event.priceCents});
+  function partnerAdminRequired(req,res,next) {
+    if(!req.user) {
+      if(req.method==='GET'&&!req.path.startsWith('/api/')&&req.accepts(['html','json'])==='html')return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
+      return fail(res,401,'Bitte anmelden.');
+    }
+    const user=db.prepare('SELECT email_verified_at FROM users WHERE id=?').get(req.user.id);
+    if(!user?.email_verified_at||!partnerAdminEmails.has(String(req.user.email||'').toLowerCase()))return fail(res,403,'Kein Zugriff auf die Partnerverwaltung.');
+    next();
+  }
+  const partnerProgram=createPartnerProgram({app,db,cfg,baseUrl,mailer,fail,wrap,loginRequired,owner,partnerAdminRequired,adminEmails:[...partnerAdminEmails],basePriceCents:PLANS.event.priceCents});
   app.get('/ops/events',paymentAdminRequired,(req,res)=>res.sendFile(path.join(__dirname,'public','operations-admin.html')));
   app.get('/api/admin/upcoming-events',paymentAdminRequired,(req,res)=>{
     const parts=Object.fromEntries(berlinParts.formatToParts(new Date()).map(part=>[part.type,part.value]));

@@ -60,5 +60,7 @@ services:
         value: info@finalsnap.de
       - key: PAYMENT_ADMIN_EMAILS
         value: info@finalsnap.de
+      - key: PARTNER_ADMIN_EMAILS
+        sync: false
       - key: PAYMENT_ALERT_EMAIL
         value: info@finalsnap.de
