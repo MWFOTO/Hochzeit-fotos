@@ -326,6 +326,24 @@ h1,h2,.brand{font-family:'Arial Black','Trebuchet MS','Segoe UI',sans-serif;font
 .offer-summary{align-self:stretch;padding:16px 20px;background:#f2f6fc;border:1px solid #d8e0ea;border-radius:16px}.offer-summary p{margin:6px 0 0;font-size:.9rem}.service-addons .steps article{display:flex;flex-direction:column;align-items:flex-start;gap:8px}.service-addons .steps article .button{margin-top:auto}
 .timeline-preview{grid-column:1/-1}.timeline-preview ul{margin:8px 0 0;padding-left:22px}.timeline-preview li{margin:5px 0;color:var(--color-muted);font-size:.9rem}
 
+/* Operator payment overview: clear totals and filters before the detailed records. */
+.payment-summary{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px;margin:20px 0}
+.payment-summary-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;min-height:88px;padding:14px 16px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px}
+.payment-summary-card span{font-size:.85rem;color:var(--color-muted)}
+.payment-summary-card strong{font-size:1.55rem;color:var(--color-text)}
+.payment-summary-card.selected{border-color:var(--color-accent);box-shadow:0 0 0 2px #00799e22}
+.payment-search{max-width:520px;margin:18px 0}
+.payment-card-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.payment-card-heading .status-pill{flex-shrink:0;margin-top:3px}
+.payment-facts{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:8px;color:var(--color-muted)}
+.payment-facts strong{color:var(--color-text)}
+.status-pill.paid{background:#e0f3e9;color:#176344}
+.status-pill.open{background:#fff0cb;color:#745b1e}
+.status-pill.unpaid{background:#eef1f4;color:#475569}
+.status-pill.other{background:#fff0ed;color:#9a3828}
+@media(max-width:850px){.payment-summary{grid-template-columns:repeat(3,minmax(130px,1fr))}}
+@media(max-width:560px){.payment-summary{grid-template-columns:repeat(2,minmax(120px,1fr))}.payment-card-heading{flex-direction:column}}
+
 /* Readable booking information: prices, benefits and timing belong together. */
 body {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;

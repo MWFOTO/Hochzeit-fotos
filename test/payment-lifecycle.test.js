@@ -154,8 +154,20 @@ test('Checkout retries the same album; refund decisions and dispute events are a
   assert.ok(notifications.filter(message=>!message.subject.includes('Willkommen')).every(message=>message.to==='admin@finalsnap.de'));
   assert.equal(app.locals.db.prepare("SELECT COUNT(*) n FROM payment_alerts WHERE status='pending'").get().n,0);
   const other=await register('other@finalsnap.de');assert.equal((await request('/api/event/refund-event/invoice',{user:other})).response.status,404);
+  const overviewEventDate=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+  for(const [eventId,title] of [['overview-unpaid','Noch nicht bezahlt'],['overview-open','Zahlung offen'],['overview-paid','Bezahlt']])assert.equal((await request('/api/events',{user:admin,method:'POST',body:{eventId,title,eventDate:overviewEventDate,trial:false}})).response.status,201);
+  assert.equal((await request('/api/checkout',{user:admin,method:'POST',body:{eventId:'overview-open',termsAccepted:true}})).response.status,200);
+  assert.equal((await request('/api/checkout',{user:admin,method:'POST',body:{eventId:'overview-paid',termsAccepted:true}})).response.status,200);
+  const paidOverviewPayment=app.locals.db.prepare('SELECT * FROM payments WHERE event_id=?').get('overview-paid');
+  const paidOverviewSession=sessions.get(paidOverviewPayment.stripe_session_id);paidOverviewSession.status='complete';paidOverviewSession.payment_status='paid';
+  assert.equal(await webhook('checkout.session.completed',paidOverviewSession,'evt_overview_paid'),200);
   const payments=await request('/api/admin/payments',{user:admin});
-  assert.equal(payments.response.status,200);assert.equal(payments.data.payments[0].refunds.length,3);
+  assert.equal(payments.response.status,200);
+  assert.equal(payments.data.payments.find(item=>item.event_id==='refund-event').refunds.length,3);
+  assert.equal(payments.data.payments.find(item=>item.event_id==='overview-unpaid').status_category,'unpaid');
+  assert.equal(payments.data.payments.find(item=>item.event_id==='overview-open').status_category,'open');
+  assert.equal(payments.data.payments.find(item=>item.event_id==='overview-paid').status_category,'paid');
+  assert.ok(payments.data.summary.paid>=1);assert.ok(payments.data.summary.open>=1);assert.ok(payments.data.summary.unpaid>=1);
 });
 
 test('Consumer early-start consent is required, persisted, and included in the test checkout',async()=>{

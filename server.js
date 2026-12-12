@@ -591,13 +591,31 @@ function createApp(options = {}) {
     res.json({configuration:backupService.status(),retention:{databaseDays:30,photosAfterAlbumDeletionDays:7},recentRuns:db.prepare('SELECT id,started_at,completed_at,status,db_object_key,photo_objects,photo_bytes,error FROM backup_runs ORDER BY started_at DESC LIMIT 20').all(),queuedPhotoDeletes:Number(queued.count||0),oldestQueuedPhotoDeleteAt:queued.oldest||null,staleQueuedPhotoDeletes:Number(queued.oldest&&queued.oldest<cutoff?queued.count:0)});
   });
   app.get('/api/admin/payments',paymentAdminRequired,(req,res)=>{
-    const payments=db.prepare('SELECT p.*,e.title,e.email,e.status album_status,e.event_date FROM payments p JOIN events e ON e.id=p.event_id ORDER BY p.rowid DESC LIMIT 100').all();
-    res.json({payments:payments.map(payment=>({...payment,
-      refunded_cents:Number(db.prepare("SELECT COALESCE(SUM(amount_cents),0) amount FROM refunds WHERE payment_id=? AND status='succeeded'").get(payment.id).amount),
-      attempts:db.prepare('SELECT id,attempt_no,status,created_at,updated_at FROM payment_attempts WHERE payment_id=? ORDER BY attempt_no DESC').all(payment.id),
-      refunds:db.prepare('SELECT id,stripe_refund_id,amount_cents,reason,decision_note,actor_email,status,created_at,updated_at FROM refunds WHERE payment_id=? ORDER BY created_at DESC').all(payment.id),
-      events:db.prepare('SELECT e.event_type,e.status,e.amount_cents,e.actor_email,e.note,e.details_json,e.created_at,a.status alert_status,a.attempts alert_attempts,a.last_error alert_error FROM payment_events e LEFT JOIN payment_alerts a ON a.event_id=e.id WHERE e.payment_id=? ORDER BY e.created_at DESC LIMIT 30').all(payment.id).map(event=>({...event,details:JSON.parse(event.details_json||'{}')}))
-    }))});
+    const payments=db.prepare(`SELECT p.*,e.id event_id,e.title,e.email,e.status album_status,e.event_date,e.created_at,
+      (SELECT pa.status FROM payment_attempts pa WHERE pa.payment_id=p.id ORDER BY pa.attempt_no DESC LIMIT 1) latest_attempt_status,
+      (SELECT COUNT(*) FROM payment_attempts pa WHERE pa.payment_id=p.id) attempt_count
+      FROM events e LEFT JOIN payments p ON p.event_id=e.id
+      WHERE e.owner_id IS NOT NULL AND e.deleted_at IS NULL
+      ORDER BY e.created_at DESC`).all();
+    const records=payments.map(payment=>{
+      const attempts=payment.id?db.prepare('SELECT id,attempt_no,status,created_at,updated_at FROM payment_attempts WHERE payment_id=? ORDER BY attempt_no DESC').all(payment.id):[];
+      const refundedCents=payment.id?Number(db.prepare("SELECT COALESCE(SUM(amount_cents),0) amount FROM refunds WHERE payment_id=? AND status='succeeded'").get(payment.id).amount):0;
+      const refunds=payment.id?db.prepare('SELECT id,stripe_refund_id,amount_cents,reason,decision_note,actor_email,status,created_at,updated_at FROM refunds WHERE payment_id=? ORDER BY created_at DESC').all(payment.id):[];
+      const events=payment.id?db.prepare('SELECT e.event_type,e.status,e.amount_cents,e.actor_email,e.note,e.details_json,e.created_at,a.status alert_status,a.attempts alert_attempts,a.last_error alert_error FROM payment_events e LEFT JOIN payment_alerts a ON a.event_id=e.id WHERE e.payment_id=? ORDER BY e.created_at DESC LIMIT 30').all(payment.id).map(event=>({...event,details:JSON.parse(event.details_json||'{}')})):[];
+      const hasOpenAttempt=['open','creating'].includes(payment.latest_attempt_status);
+      let statusCategory='other',statusLabel='Bitte prüfen';
+      if(payment.status==='paid'){statusCategory='paid';statusLabel='Bezahlt';}
+      else if(payment.status==='partially_refunded'){statusCategory='other';statusLabel='Teilweise erstattet';}
+      else if(payment.status==='refunded'){statusCategory='other';statusLabel='Erstattet';}
+      else if(['disputed','disputed_lost'].includes(payment.status)){statusCategory='other';statusLabel=payment.status==='disputed'?'Zahlungsfall offen':'Zahlungsfall verloren';}
+      else if(['expired','cancelled'].includes(payment.album_status)){statusCategory='other';statusLabel=payment.album_status==='expired'?'Album abgelaufen':'Album storniert';}
+      else if(payment.status==='pending'&&hasOpenAttempt){statusCategory='open';statusLabel='Zahlung offen';}
+      else if(payment.status==='pending'){statusCategory='unpaid';statusLabel='Noch nicht bezahlt';}
+      else if(!payment.id){statusCategory='unpaid';statusLabel=payment.album_status==='trial'?'Kostenloser Test · kein Checkout':'Noch kein Checkout';}
+      return {...payment,refunded_cents:refundedCents,attempts,refunds,events,status_category:statusCategory,status_label:statusLabel};
+    });
+    const summary={total:records.length,paid:records.filter(item=>item.status_category==='paid').length,open:records.filter(item=>item.status_category==='open').length,unpaid:records.filter(item=>item.status_category==='unpaid').length,other:records.filter(item=>item.status_category==='other').length};
+    res.json({payments:records,summary});
   });
   app.post('/api/admin/payments/:paymentId/refunds',paymentAdminRequired,wrap(async(req,res)=>{
     const payment=db.prepare('SELECT * FROM payments WHERE id=?').get(req.params.paymentId);
