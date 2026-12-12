@@ -1,6 +1,6 @@
 # FinalSnap – Betriebsablauf
 
-Stand: 4. November 2026. FinalSnap ist auf Render Frankfurt live; echte Zahlungen und externer Verkauf bleiben gesperrt.
+Stand: 12. Dezember 2026. FinalSnap ist auf Render Frankfurt live; echte Zahlungen und externer Verkauf bleiben gesperrt.
 
 ## Bekannter Betriebsstand
 
@@ -9,7 +9,7 @@ Stand: 4. November 2026. FinalSnap ist auf Render Frankfurt live; echte Zahlunge
 - Die aktive Render Persistent Disk ist 10 GB groß und unter `/data` eingehängt. SQLite liegt unter `/data/events.db`; temporäre Uploads liegen unter `/data/staging`.
 - Der aktive Prozess meldet den temporären Uploadspeicher und prüft Hetzner Object Storage beim Bereitschaftscheck. Der konfigurierte S3-Endpunkt ist Nürnberg (`nbg1`); die Anwendung verlangt im Produktionsbetrieb SSE-C-Verschlüsselung.
 - Ein älterer Ohio-Dienst existiert getrennt. Vor Kundendaten stets prüfen, dass ausschließlich `finalsnap-deutschland` verwendet wird.
-- Der Backup-Code liegt im App-Zweig, ist aber mit `BACKUP_ENABLED=0` deaktiviert, bis ein separater Bucket konfiguriert und dessen Versioning/Lifecycle-Regel geprüft sind. Es gab noch keinen echten Restore-Test.
+- Die tägliche Datenbank- und Fotosicherung ist in `finalsnap-deutschland` aktiv. Nach einem Zeitraum ohne Lauf seit dem 26. November 2026 wurde am 12. Dezember 2026 um 19:33 Uhr MEZ ein erfolgreicher Lauf abgeschlossen: SQLite-Backup-Integritätsprüfung bestanden, 61 Fotoobjekte (23.300.682 Bytes). Die Sicherungslücke vom 27. November bis 11. Dezember bleibt bestehen; ein vollständiger Restore-Test ist noch offen.
 - Brevo dokumentiert EU-weite Verarbeitung und Datenspeicherung auch in Belgien; das erfüllt keine strikte Deutschland-only-Vorgabe. GitHub als Quellcode-/Build-Dienst und Stripe für spätere Zahlungen benötigen eine eigene Standortprüfung. Bis zur Klärung ist eine vollständige Deutschland-Zusage für alle Dienste nicht belegt.
 - Die App nutzt SQLite und ist auf eine Instanz ausgelegt. Keine zweite Instanz und keine horizontale Skalierung aktivieren, solange die Datenbank nicht umgestellt ist.
 - Zahlungen bleiben technisch auf Stripe-Testmodus gesperrt. `STRIPE_TAX_ENABLED=0`; USt.-Rechnungen wurden im Stripe-Testcheckout noch nicht abgenommen.
@@ -36,12 +36,11 @@ Stand: 4. November 2026. FinalSnap ist auf Render Frankfurt live; echte Zahlunge
 
 ## Sicherungen und Wiederherstellung
 
-Vor Verkauf fehlen noch aktivierte Sicherungen und ein vollständiger Wiederherstellungstest. Der konkrete Zielentwurf steht in `docs/BACKUP-RESTORE-PLAN.md`; die Aufbewahrung von 30 Tagen für Datenbanksicherungen und höchstens 7 Tagen nach aktiver Fotolöschung wurde bestätigt. Für die Freigabe müssen noch erfolgen:
+Die Sicherung ist am 12. Dezember 2026 wieder angelaufen. Der erste Lauf hat die SQLite-Momentaufnahme heruntergeladen und mit `PRAGMA integrity_check` geprüft sowie 61 Fotoobjekte abgeglichen. Der konkrete Zielentwurf steht in `docs/BACKUP-RESTORE-PLAN.md`; die Aufbewahrung von 30 Tagen für Datenbanksicherungen und höchstens 7 Tagen nach aktiver Fotolöschung wurde bestätigt. Für die Freigabe muss noch erfolgen:
 
-1. einen separaten Hetzner-Bucket in Falkenstein mit eigenem Zugang und SSE-C-Schlüssel anlegen;
-2. Versioning und eine Lifecycle-Regel für `photos/` einrichten; der App-Code verweigert einen Lauf, wenn Versioning fehlt oder aktive Fotos automatisch ablaufen könnten;
-3. Zugangsdaten eintragen und `BACKUP_ENABLED=1` aktivieren; die App erstellt täglich eine konsistente SQLite-Sicherung und gleicht Fotos ab, Foto-Löschungen werden sofort markiert und bei Fehlern alle 15 Minuten erneut versucht;
-4. Datenbanksicherung erneut herunterladen und Integrität prüfen; danach einen dokumentierten vollständigen Restore-Test mindestens monatlich sowie vor größeren Datenbankänderungen durchführen.
+1. Datenbank und Fotos in einer isolierten Umgebung vollständig wiederherstellen und Albumzuordnung sowie Fotozugriff dokumentiert prüfen; danach monatlich sowie vor größeren Datenbankänderungen wiederholen.
+
+Zwischen dem letzten Lauf am 26. November und der Reaktivierung am 12. Dezember wurden keine täglichen Hetzner-Sicherungen erstellt. Die aktuelle Sicherung stellt keinen älteren Stand aus dieser Lücke wieder her. Render-Datenträger-Snapshots sind separat und haben nur sieben Tage Verfügbarkeit.
 
 Render-Cronjobs können nicht auf die Web-Service-Disk zugreifen. Deshalb läuft die tägliche Sicherung innerhalb der einzelnen Web-Service-Instanz. Keine Datenbankdatei im laufenden Betrieb einfach kopieren; SQLite muss konsistent gesichert werden. Ein Rollback der App setzt Datenbankänderungen nicht zurück.
 

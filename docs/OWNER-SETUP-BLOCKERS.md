@@ -15,16 +15,11 @@ Stripe berechnet nur für Orte mit hinterlegter Registrierung Steuern. Die [Stri
 
 Wenn diese Kontoeinrichtung erledigt ist, kann im Render-Dienst der Tax-Schalter für Testzahlungen aktiviert werden. Danach sind zwei erfolgreiche Testkäufe nötig: Privatkunde und Geschäftskunde. Beide müssen insgesamt 49,90 € zahlen; bei 19 % inklusiver USt. sollte die Rechnung die Steuer innerhalb dieses Bruttopreises ausweisen. Firmenname, Rechnungsanschrift, angegebene USt-IdNr., Rechnungs-PDF und Link im FinalSnap-Konto mitprüfen.
 
-## 2. Separaten Foto- und Datenbank-Backup-Speicher anlegen
+## 2. Foto- und Datenbank-Backup
 
-1. In Hetzner Object Storage einen **neuen privaten Bucket in Falkenstein (`fsn1`)** erstellen. Nicht den bestehenden Nürnberg-Fotobucket wiederverwenden.
-2. Bucket-Versionierung aktivieren.
-3. Für den Prefix `photos/` eine Lifecycle-Regel für nicht aktuelle Versionen mit `NoncurrentDays: 7` einrichten. Keine automatische Ablaufregel für aktive Versionen setzen.
-4. Einen eigenen, möglichst eingeschränkten Zugang für den Backup-Bucket erstellen.
-5. Einen neuen zufälligen 32-Byte-SSE-C-Schlüssel für das Backup erzeugen und getrennt von den Zugangsdaten im Passwortmanager sichern. Den bestehenden Fotoschlüssel nicht wiederverwenden.
-6. Die Backup-Umgebungsvariablen aus `docs/SETUP.md` als Render-Secrets setzen. Geheimnisse nicht in Chat oder GitHub einfügen.
-7. Erst nach erfolgreicher Prüfung `BACKUP_ENABLED=1` setzen. Die App prüft Region, getrennten Bucket, Versionierung und Lebenszyklusregel vor dem Lauf.
-8. Nach dem ersten erfolgreichen Lauf einen vollständigen Wiederherstellungstest in einer isolierten Umgebung dokumentieren: Datenbankintegrität, Albumzuordnung und Fotozugriff prüfen.
+Die tägliche Sicherung in den separaten Hetzner-Bucket ist am 12. Dezember 2026 wieder aktiviert worden. Der Lauf um 19:33 Uhr MEZ war erfolgreich: Datenbankintegrität geprüft, 61 Fotoobjekte abgeglichen (23.300.682 Bytes). Der vorherige letzte Lauf war am 26. November; die Zeit vom 27. November bis 11. Dezember ist eine Sicherungslücke.
+
+Offen ist ein vollständiger Wiederherstellungstest in einer isolierten Umgebung: Datenbank und Fotos wiederherstellen sowie Datenbankintegrität, Albumzuordnung und Fotozugriff dokumentieren. Danach monatlich und vor größeren Datenbankänderungen wiederholen. Geheimnisse nicht in Chat oder GitHub einfügen.
 
 Die Fristen sind festgelegt: tägliche Datenbankkopien 30 Tage, Fotokopien höchstens 7 Tage nach normaler Albumlöschung. Hetzner beschreibt [Versionierung](https://docs.hetzner.com/storage/object-storage/howto-protect-objects/protect-versioning/) und [Lifecycle-Regeln](https://docs.hetzner.com/storage/object-storage/howto-protect-objects/manage-lifecycle/). Änderungen an Bucket-Einstellungen können laut Hetzner einige Minuten benötigen, bevor sie greifen.
 

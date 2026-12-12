@@ -42,8 +42,8 @@ Die konkreten Kontoschritte für Stripe Tax, Hetzner-Backups und die kontrollier
 - [ ] Begrenzung mit zwei gleichzeitigen Uploads aus verschiedenen Events unter Last sowie Verhalten bei erreichtem 2-GiB-Uploadreservewert praktisch prüfen.
 - [ ] 10-GB-Render-Disk und Hetzner-Speicherverbrauch in den Anbieter-Dashboards beobachten.
 - [ ] Anbieter- und Datenflüsse für Render, Hetzner, Brevo, Stripe und GitHub vollständig prüfen und dokumentieren.
-- [ ] Separaten Hetzner-Sicherungs-Bucket in Falkenstein anlegen, Zugang/Schlüssel setzen, Versioning und Lifecycle-Regel prüfen; dann `BACKUP_ENABLED=1` aktivieren.
-- [ ] Täglichen Backup-Lauf und dokumentierten Wiederherstellungstest prüfen. Bestätigte Fristen: Datenbank 30 Tage, Fotos maximal 7 Tage nach aktiver Löschung.
+- [x] Separaten Hetzner-Sicherungs-Bucket in Falkenstein, Zugang/Schlüssel, Versioning und Lifecycle-Regel geprüft; `BACKUP_ENABLED=1` aktiviert. Erster Lauf am 12.12.2026 erfolgreich.
+- [ ] Vollständige Wiederherstellung von Datenbank und Fotos dokumentieren und regelmäßig wiederholen. Bestätigte Fristen: Datenbank 30 Tage, Fotos maximal 7 Tage nach aktiver Löschung. Sicherungslücke vom 27.11. bis 11.12.2026 beachten.
 - [ ] Vor größeren Datenbankänderungen einen konsistenten Sicherungs- und Rückweg nachweisen.
 
 ## Angebot – Arbeitsmodell, vor Verkauf noch bestätigen
@@ -80,12 +80,12 @@ Die konkreten Kontoschritte für Stripe Tax, Hetzner-Backups und die kontrollier
 - [x] Geordnetes Herunterfahren bei SIGTERM/SIGINT ergänzt, damit laufende Anfragen Zeit zum Beenden erhalten.
 - [x] Aktiven Live-Dienst, Region, Datenträger und Datenpfade mit Render-Dienst und Startprotokoll abgeglichen.
 - [x] App-interne Speicheralarme alle 15 Minuten ergänzt: Render-Datenträger sowie 75-%-/90-%-Schwellen der aus Fotometadaten erfassten Hetzner-Auslastung; Alarm und Erholung gehen an den Zahlungs-Alarmkontakt.
-- [x] Geschützte Betreiberansicht `/ops/backups` ergänzt: Backup-Konfiguration ohne Secretwerte, letzte Läufe und ausstehende Fotolöschungen. Der Backup-Bucket, Zugangsdaten und Wiederherstellungstest fehlen weiterhin.
+- [x] Geschützte Betreiberansicht `/ops/backups` ergänzt: Backup-Konfiguration ohne Secretwerte, letzte Läufe und ausstehende Fotolöschungen. Bucket und Sicherung sind eingerichtet; vollständiger Wiederherstellungstest steht noch aus.
 - [x] Temporäre Render-Uploads begrenzt: höchstens zwei gleichzeitige Requests, einer je Album; bei weniger als 2 GiB freiem Platz werden neue Uploads vor Dateiannahme pausiert. Veranstalterkonto zeigt Hetzner-Fotospeicher und Render-Uploadpuffer getrennt.
 - [x] Inline-JavaScript aus Landingpage, Galerie, Zahlungserfolg und Admin-Seite in eigene Dateien ausgelagert; globale Skriptrichtlinie erlaubt nur FinalSnap-Dateien. Styles und Browserdarstellung separat prüfen.
 - [ ] Den GitHub-Actions-Lauf für `/health` und `/ready` bestätigen. Der Workflow startet bei Commits auf `codex/germany-storage` und alle fünf Minuten auf `main`; GitHub-Benachrichtigungen für fehlgeschlagene Läufe und den tatsächlichen E-Mail-Empfang in den Kontoeinstellungen prüfen.
 - [ ] Hetzner-Verbrauchs-/Kostenalarm im Anbieter-Konto einrichten; der App-Alarm ist eine Speicher-Schätzung und kein Rechnungsalarm.
-- [ ] Konsistente tägliche SQLite-Sicherung und Fotosicherung an einem unabhängigen Ort einrichten.
+- [x] Konsistente tägliche SQLite-Sicherung und Fotosicherung in einem separaten, deutschen Hetzner-Bucket aktivieren.
 - [ ] Wiederherstellung von Datenbank und Fotos nachweisen; danach regelmäßige Wiederherstellungstests dokumentieren.
 - [ ] Supportzeiten, Zuständigkeit und Störungsablauf festlegen; Runbook in `docs/OPERATIONS.md` beachten.
 - [ ] Unabhängige Prüfung von Berechtigungen, Gäste-Tokens, Sessions, Passwort-Reset, E-Mail-Verifizierung und Checkout.
