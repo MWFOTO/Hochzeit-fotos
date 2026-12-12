@@ -328,10 +328,11 @@ h1,h2,.brand{font-family:'Arial Black','Trebuchet MS','Segoe UI',sans-serif;font
 
 /* Operator payment overview: clear totals and filters before the detailed records. */
 .payment-summary{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px;margin:20px 0}
-.payment-summary-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;min-height:88px;padding:14px 16px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px}
+.payment-summary-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;min-height:88px;padding:14px 16px;text-align:left;background:#2b2e35;color:var(--color-text);border:1px solid #ffffff24;border-radius:14px}
+.payment-summary-card:hover{background:#353941}
 .payment-summary-card span{font-size:.85rem;color:var(--color-muted)}
 .payment-summary-card strong{font-size:1.55rem;color:var(--color-text)}
-.payment-summary-card.selected{border-color:var(--color-accent);box-shadow:0 0 0 2px #00799e22}
+.payment-summary-card.selected{background:#303943;border-color:var(--color-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-accent) 24%,transparent)}
 .payment-search{max-width:520px;margin:18px 0}
 .payment-card-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .payment-card-heading .status-pill{flex-shrink:0;margin-top:3px}
