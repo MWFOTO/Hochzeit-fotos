@@ -40,9 +40,10 @@ async function request(url,{user,method='GET',body,headers={}}={}){
   const response=await fetch(origin+url,{method,headers:{...(user?{Cookie:user.cookie,'X-CSRF-Token':user.csrf}:{}),...(method!=='GET'?{Origin:'http://localhost:3000'}:{}),...(body?{'Content-Type':'application/json'}:{}),...headers},body:body?JSON.stringify(body):undefined,redirect:'manual'});
   return {response,data:response.headers.get('content-type')?.includes('application/json')?await response.json():await response.text()};
 }
-async function register(email){
+async function register(email,{verified=true}={}){
   const result=await request('/api/auth/register',{method:'POST',body:{email,password:'a-long-test-password'}});
   assert.equal(result.response.status,200);
+  if(verified)app.locals.db.prepare('UPDATE users SET email_verified_at=? WHERE id=?').run(Date.now(),result.data.user.id);
   return {id:result.data.user.id,cookie:result.response.headers.get('set-cookie').split(';')[0],csrf:result.data.csrf};
 }
 async function webhook(type,object,id){
@@ -52,7 +53,7 @@ async function webhook(type,object,id){
   return response.status;
 }
 test('Checkout retries the same album; refund decisions and dispute events are audited and control access',async()=>{
-  const admin=await register('admin@finalsnap.de');
+  const admin=await register('admin@finalsnap.de',{verified:false});
   assert.equal((await request('/ops/payments',{user:admin})).response.status,403);
   assert.equal((await request('/ops/backups',{user:admin})).response.status,403);
   app.locals.db.prepare('UPDATE users SET email_verified_at=? WHERE id=?').run(Date.now(),admin.id);

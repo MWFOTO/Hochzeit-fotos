@@ -97,7 +97,9 @@ test('the app authorizes S3 photo reads and expiry deletes stored objects',async
     const register=await fetch(`${origin}/api/auth/register`,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({email:'owner@example.test',password:'correct horse battery staple'})});
     assert.equal(register.status,200);
     const sessionCookie=register.headers.get('set-cookie').split(';')[0];
-    const auth={...headers,Cookie:sessionCookie,'X-CSRF-Token':(await register.json()).csrf,'Content-Type':'application/json'};
+    const registration=await register.json();
+    app.locals.db.prepare('UPDATE users SET email_verified_at=? WHERE id=?').run(Date.now(),registration.user.id);
+    const auth={...headers,Cookie:sessionCookie,'X-CSRF-Token':registration.csrf,'Content-Type':'application/json'};
     const created=await fetch(`${origin}/api/events`,{method:'POST',headers:auth,body:JSON.stringify({eventId:'s3event',plan:'event',title:'S3 Event',eventDate})});
     assert.equal(created.status,201);
     const guestToken=app.locals.db.prepare('SELECT guest_token FROM events WHERE id=?').get('s3event').guest_token;

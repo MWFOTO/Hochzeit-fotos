@@ -15,7 +15,7 @@ test('partner signup, approval, regional listing and referral discount',async()=
   const app=createApp({DB_PATH:path.join(root,'events.db'),UPLOAD_DIR:path.join(root,'uploads'),BASE_URL:'http://localhost:3000',STRIPE_WEBHOOK_SECRET:'whsec_test',PAYMENT_ADMIN_EMAILS:'admin@example.test',stripe,mailer:async message=>{mails.push(message);}});
   const db=app.locals.db;
   const users={};
-  for(const [id,email,verified] of [['owner','owner@example.test',null],['admin','admin@example.test',Date.now()]]){
+  for(const [id,email,verified] of [['owner','owner@example.test',Date.now()],['admin','admin@example.test',Date.now()]]){
     const token=crypto.randomBytes(32).toString('hex'),csrf=crypto.randomBytes(32).toString('hex');
     db.prepare('INSERT INTO users (id,email,password_hash,created_at,email_verified_at) VALUES (?,?,?,?,?)').run(id,email,'unused',Date.now(),verified);
     db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(crypto.createHash('sha256').update(token).digest('hex'),id,csrf,Date.now()+86400000);
@@ -24,13 +24,13 @@ test('partner signup, approval, regional listing and referral discount',async()=
   const server=app.listen(0);await new Promise(resolve=>server.once('listening',resolve));
   const base=`http://127.0.0.1:${server.address().port}`;
   const call=async(url,{user,method='GET',body,form}={})=>{
-    const res=await fetch(base+url,{method,headers:{...(user?{Cookie:`event_session=${users[user].token}`,'X-CSRF-Token':users[user].csrf}:{}),...(method!=='GET'?{Origin:'http://localhost:3000'}:{}),...(body?{'Content-Type':'application/json'}:{})},body:form||(body?JSON.stringify(body):undefined)});
+    const res=await fetch(base+url,{method,redirect:'manual',headers:{...(user?{Cookie:`event_session=${users[user].token}`,'X-CSRF-Token':users[user].csrf}:{}),...(method!=='GET'?{Origin:'http://localhost:3000'}:{}),...(body?{'Content-Type':'application/json'}:{})},body:form||(body?JSON.stringify(body):undefined)});
     const type=res.headers.get('content-type')||'';
     return {status:res.status,data:type.includes('json')?await res.json():await res.arrayBuffer(),type};
   };
   try {
     for(const page of ['/partner','/partner/anmelden','/partner.js','/partner.css','/partner-signup.js','/partner-nearby.js','/partners-admin.js'])assert.equal((await call(page)).status,200,page);
-    assert.equal((await call('/ops/partners')).status,401);
+    assert.equal((await call('/ops/partners')).status,302);
     assert.equal((await call('/ops/partners',{user:'owner'})).status,403);
     assert.equal((await call('/ops/partners',{user:'admin'})).status,200);
 

@@ -14,7 +14,7 @@ const origin=()=>`http://127.0.0.1:${server.address().port}`;
 const token='guest-album-token-test';
 const future=Date.now()+86400000;
 function addEvent(id,status='paid') {
-  app.locals.db.prepare('INSERT OR IGNORE INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)').run('test-owner','owner@example.test','unused',Date.now());
+  app.locals.db.prepare('INSERT OR IGNORE INTO users (id,email,password_hash,created_at,email_verified_at) VALUES (?,?,?,?,?)').run('test-owner','owner@example.test','unused',Date.now(),Date.now());
   app.locals.db.prepare(`INSERT INTO events (id,email,plan,amount_cents,status,created_at,expires_at,title,event_date,guest_token,moderation,guestbook_moderation,video_greetings_enabled,trial_used,upload_successes,upload_failures,design_json,owner_id)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,'owner@example.test','event',4990,status,Date.now(),future,'Upload Test','2027-01-01',token,1,1,0,0,0,0,'{}','test-owner');
 }

@@ -19,7 +19,7 @@ for(const remote of [false,true])test(`dated albums expire and delete at day 90 
   const photoStorage=remote?{mode:'s3',check:async()=>{},getStream:async()=>Readable.from(['photo']),deleteEvent:async id=>removed.push(id)}:undefined;
   const app=createApp({DB_PATH:path.join(root,'db.sqlite'),UPLOAD_DIR:path.join(root,'uploads'),BASE_URL:'http://localhost:3000',photoStorage});
   const db=app.locals.db;
-  db.prepare('INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)').run('owner','owner@example.test','unused',1);
+  db.prepare('INSERT INTO users (id,email,password_hash,created_at,email_verified_at) VALUES (?,?,?,?,?)').run('owner','owner@example.test','unused',1,Date.now());
   const realNow=Date.now;
   let clock=Date.parse('2026-11-02T12:00:00Z');
   Date.now=()=>clock;

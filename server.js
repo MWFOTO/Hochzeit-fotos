@@ -381,7 +381,16 @@ function createApp(options = {}) {
   const uploadLimit=rateLimit({windowMs:60*1000,limit:120,standardHeaders:'draft-8',legacyHeaders:false,keyGenerator:req=>`${ipKeyGenerator(req.ip)}:${req.guestTokenHash||req.user?.id||'guest'}`});
   const guestbookLimit=rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-8',legacyHeaders:false});
   const experienceReviewLimit=rateLimit({windowMs:6*60*60*1000,limit:3,standardHeaders:'draft-8',legacyHeaders:false});
-  function loginRequired(req,res,next) { if(!req.user){ if(req.method==='GET'&&!req.path.startsWith('/api/')&&req.accepts(['html','json'])==='html')return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`); return fail(res,401,'Bitte anmelden.'); } if(deletingUsers.has(req.user.id)) return fail(res,409,'Kontolöschung läuft. Bitte kurz warten.'); next(); }
+  function authenticated(req,res,next) { if(!req.user){ if(req.method==='GET'&&!req.path.startsWith('/api/')&&req.accepts(['html','json'])==='html')return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`); return fail(res,401,'Bitte anmelden.'); } if(deletingUsers.has(req.user.id)) return fail(res,409,'Kontolöschung läuft. Bitte kurz warten.'); next(); }
+  function loginRequired(req,res,next) {
+    if(!req.user){ if(req.method==='GET'&&!req.path.startsWith('/api/')&&req.accepts(['html','json'])==='html')return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`); return fail(res,401,'Bitte anmelden.'); }
+    if(deletingUsers.has(req.user.id)) return fail(res,409,'Kontolöschung läuft. Bitte kurz warten.');
+    if(!req.session.email_verified_at){
+      if(req.method==='GET'&&!req.path.startsWith('/api/')&&req.accepts(['html','json'])==='html')return res.redirect('/verify-email?required=1');
+      return fail(res,403,'Bitte bestätige zuerst deine E-Mail-Adresse.');
+    }
+    next();
+  }
   async function passwordHash(password,salt=random()) {return `${salt}:${(await scrypt(password,salt,64)).toString('hex')}`;}
   function startSession(req,res,user) {
     const token=random(), csrf=random();
@@ -410,7 +419,7 @@ function createApp(options = {}) {
     if(!crypto.timingSafeEqual(Buffer.from(stored,'hex'),derived) || !user) return fail(res,401,'Anmeldedaten stimmen nicht.');
     startSession(req,res,user);
   }));
-  app.get('/api/auth/me',loginRequired,(req,res)=>{
+  app.get('/api/auth/me',authenticated,(req,res)=>{
     const profile=db.prepare('SELECT display_name,email_verified_at FROM users WHERE id=?').get(req.user.id);
     res.json({user:{...req.user,displayName:profile?.display_name||''},csrf:req.session.csrf,emailVerified:!!profile?.email_verified_at,emailDeliveryAvailable:!!mailer,canManagePartners:!!profile?.email_verified_at&&partnerAdminEmails.has(String(req.user.email||'').toLowerCase())});
   });
@@ -435,8 +444,9 @@ function createApp(options = {}) {
       db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(encoded,record.user_id);db.prepare('DELETE FROM password_resets WHERE user_id=?').run(record.user_id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(record.user_id);return true;})();
     if(!changed)return fail(res,400,'Link ungültig oder abgelaufen. Bitte einen neuen anfordern.');res.clearCookie('event_session',{path:'/'});res.json({success:true});
   }));
-  app.post('/api/auth/request-verification',authLimit,loginRequired,wrap(async(req,res)=>{
+  app.post('/api/auth/request-verification',authLimit,authenticated,wrap(async(req,res)=>{
     if(!mailer)return fail(res,503,'E-Mail-Versand ist noch nicht eingerichtet.');
+    db.prepare('DELETE FROM email_verifications WHERE user_id=?').run(req.user.id);
     const token=random();const expires=Date.now()+86400000;
     db.prepare('INSERT INTO email_verifications VALUES (?,?,?)').run(hash(token),req.user.id,expires);
     try{await mailer({to:req.user.email,subject:'Bestätige deine E-Mail-Adresse · FinalSnap',text:`Bestätige deine E-Mail-Adresse: ${baseUrl.origin}/verify-email#${token}\nDieser Link ist 24 Stunden gültig. Falls du ihn nicht angefordert hast, ignoriere diese Nachricht.`});}
@@ -449,7 +459,7 @@ function createApp(options = {}) {
     if(!verification)return fail(res,400,'Bestätigungslink ungültig oder abgelaufen.');
     db.transaction(()=>{db.prepare('UPDATE users SET email_verified_at=? WHERE id=?').run(Date.now(),verification.user_id);db.prepare('DELETE FROM email_verifications WHERE user_id=?').run(verification.user_id);})();res.json({success:true});
   });
-  app.post('/api/auth/logout',loginRequired,(req,res)=>{db.prepare('DELETE FROM sessions WHERE token_hash=?').run(req.session.token_hash);res.clearCookie('event_session',{path:'/'});res.json({success:true});});
+  app.post('/api/auth/logout',authenticated,(req,res)=>{db.prepare('DELETE FROM sessions WHERE token_hash=?').run(req.session.token_hash);res.clearCookie('event_session',{path:'/'});res.json({success:true});});
   app.get('/api/storage',loginRequired,(req,res)=>{
     const disk=fs.statfsSync(root);
     const diskFreeBytes=Number(disk.bavail)*Number(disk.bsize);
@@ -1116,7 +1126,7 @@ function createApp(options = {}) {
     return true;
   }
   app.delete('/api/event/:eventId',loginRequired,owner,wrap(async(req,res)=>{if(!await erase(req.event)) return fail(res,409,'Upload läuft. Bitte erneut versuchen.');res.json({success:true});}));
-  app.delete('/api/auth/account',authLimit,loginRequired,wrap(async(req,res)=>{
+  app.delete('/api/auth/account',authLimit,authenticated,wrap(async(req,res)=>{
     const password=req.body.password;
     if(req.body.confirm!=='KONTO LÖSCHEN') return fail(res,400,'Bitte die Löschung mit „KONTO LÖSCHEN“ bestätigen.');
     if(typeof password!=='string'||password.length>128) return fail(res,400,'Bitte dein Passwort eingeben.');
@@ -1216,8 +1226,8 @@ function createApp(options = {}) {
   app.get('/bedingungen',(req,res)=>res.sendFile(path.join(pub,'bedingungen.html')));
   app.get('/register',(req,res)=>req.user?res.redirect(['event','1m','3m','6m'].includes(req.query.plan)?`/dashboard?plan=${encodeURIComponent(req.query.plan)}`:'/dashboard'):res.sendFile(path.join(pub,'login.html')));
   app.get('/login',(req,res)=>res.sendFile(path.join(pub,'login.html')));
-  app.get('/dashboard',(req,res)=>req.user?sendPaymentPage(res,'dashboard.html'):res.redirect('/login'));
-  app.get('/success',(req,res)=>req.user?res.sendFile(path.join(pub,'success.html')):res.redirect('/login'));
+  app.get('/dashboard',(req,res)=>!req.user?res.redirect('/login'):!req.session.email_verified_at?res.redirect('/verify-email?required=1'):sendPaymentPage(res,'dashboard.html'));
+  app.get('/success',(req,res)=>!req.user?res.redirect('/login'):!req.session.email_verified_at?res.redirect('/verify-email?required=1'):res.sendFile(path.join(pub,'success.html')));
   app.locals.paymentAlertTimer=setInterval(()=>{flushPaymentAlerts().catch(error=>console.error('Zahlungsalarme konnten nicht verarbeitet werden:',error.message));flushContractConfirmations().catch(error=>console.error('Vertragsbestätigungen konnten nicht verarbeitet werden:',error.message));flushWithdrawalConfirmations().catch(error=>console.error('Widerrufsbestätigungen konnten nicht verarbeitet werden:',error.message));flushAccountDeletionConfirmations().catch(error=>console.error('Kontolöschungsbestätigungen konnten nicht verarbeitet werden:',error.message));},60000);app.locals.paymentAlertTimer.unref();
   app.get('/event/:eventId/admin',loginRequired,owner,(req,res)=>res.redirect('/dashboard'));
   app.get('/event/:eventId/design',loginRequired,owner,(req,res)=>{

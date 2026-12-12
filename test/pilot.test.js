@@ -9,7 +9,7 @@ test('Operator pilot preserves guest access, lifts trial quota, expires and cann
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pilot-'));
  const cfg={DB_PATH:path.join(dir,'db.sqlite'),UPLOAD_DIR:path.join(dir,'photos'),BASE_URL:'http://localhost:3000',PILOT_EVENT_ID:'wedding-test',PILOT_ENDS_AT:'2030-11-30T00:00:00+01:00',PILOT_TITLE:'Test Wedding',MAX_EVENT_PHOTOS:1000,MAX_EVENT_BYTES:600*1024**2};
  let db=openDatabase(cfg.DB_PATH);
- db.prepare('INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)').run('owner','pilot@example.com','unused',Date.now());
+ db.prepare('INSERT INTO users (id,email,password_hash,created_at,email_verified_at) VALUES (?,?,?,?,?)').run('owner','pilot@example.com','unused',Date.now(),Date.now());
  const add=db.prepare("INSERT INTO events (id,status,created_at,expires_at,owner_id,guest_token,title) VALUES (?,?,?,?,?,?,?)");
  add.run('wedding-test','trial',Date.now(),Date.now()+100000,'owner','guest-secret','old title');
  add.run('other-event','trial',Date.now(),Date.now()+100000,'owner','other-secret','other');db.close();

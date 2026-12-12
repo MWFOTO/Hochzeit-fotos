@@ -18,7 +18,7 @@ test('all new and previously quoted unpaid albums check out at 49.90 EUR',async(
   },retrieve:async id=>({...sessions.get(id)}),expire:async id=>{sessions.set(id,{...sessions.get(id),status:'expired'});}}}};
   const app=createApp({DB_PATH:path.join(root,'events.db'),UPLOAD_DIR:path.join(root,'uploads'),BASE_URL:'http://localhost:3000',STRIPE_WEBHOOK_SECRET:'whsec_test',stripe});
   const db=app.locals.db,token='a'.repeat(64),csrf='b'.repeat(64);
-  db.prepare('INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)').run('owner','owner@example.test','unused',Date.now());
+  db.prepare('INSERT INTO users (id,email,password_hash,created_at,email_verified_at) VALUES (?,?,?,?,?)').run('owner','owner@example.test','unused',Date.now(),Date.now());
   db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(crypto.createHash('sha256').update(token).digest('hex'),'owner',csrf,Date.now()+86400000);
   const server=app.listen(0);await new Promise(resolve=>server.once('listening',resolve));
   const base=`http://127.0.0.1:${server.address().port}`;

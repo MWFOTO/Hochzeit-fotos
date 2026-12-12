@@ -45,7 +45,7 @@ function unzipEntries(buffer) {
   }
   return entries;
 }
-async function register(email) {const r=await request('/api/auth/register',{method:'POST',headers:{'X-Forwarded-For':`192.0.2.${registrationIp++}`},body:{email,password:'a-good-long-password'}});assert.equal(r.status,200);return {cookie:r.res.headers.get('set-cookie').split(';')[0],csrf:r.data.csrf,id:r.data.user.id};}
+async function register(email,{verified=true}={}) {const r=await request('/api/auth/register',{method:'POST',headers:{'X-Forwarded-For':`192.0.2.${registrationIp++}`},body:{email,password:'a-good-long-password'}});assert.equal(r.status,200);if(verified)app.locals.db.prepare('UPDATE users SET email_verified_at=? WHERE id=?').run(Date.now(),r.data.user.id);return {cookie:r.res.headers.get('set-cookie').split(';')[0],csrf:r.data.csrf,id:r.data.user.id};}
 async function webhook(session,{type='checkout.session.completed',id='evt_'+Math.random(),signature=true}={}) {
   const payload=JSON.stringify({id,type,livemode:false,data:{object:session}});
   const header=signature?signer.webhooks.generateTestHeaderString({payload,secret:signing}):'invalid';
@@ -62,7 +62,14 @@ test('Registration, login, session, CSRF and protected dashboard',async()=>{
   for(const file of ['landing.js','gallery-experience.js','success.js','gallery-init.js','account.js','admin.js','event-journey.js','event-wizard.js','guest-experience.js'])assert.equal((await request(`/${file}`)).status,200);
   assert.match(Buffer.from((await request('/account.js')).data).toString(),/Spam.?Ordner/i);
   assert.equal((await request('/dashboard')).status,302);
-  user=await register('owner@example.com');other=await register('other@example.com');
+  user=await register('owner@example.com',{verified:false});other=await register('other@example.com');
+  assert.equal((await request('/api/auth/me',{user})).data.emailVerified,false);
+  assert.equal((await request('/dashboard',{user})).res.headers.get('location'),'/verify-email?required=1');
+  assert.equal((await request('/api/events',{user})).status,403);
+  assert.equal((await request('/api/auth/request-verification',{method:'POST',user})).status,200);
+  const firstVerificationToken=sentMail.at(-1).text.match(/#([a-f0-9]{64})/)[1];
+  assert.equal((await request('/api/auth/verify-email',{method:'POST',body:{token:firstVerificationToken}})).status,200);
+  assert.equal((await request('/api/auth/me',{user})).data.emailVerified,true);
   assert.equal((await request('/api/auth/login',{method:'POST',body:{email:'owner@example.com',password:'wrong-password'}})).status,401);
   assert.equal((await request('/api/auth/login',{method:'POST',body:{email:'owner@example.com',password:'a-good-long-password'}})).status,200);
   assert.equal((await request('/api/events',{method:'POST',user:{...user,csrf:''},body:{}})).status,403);
@@ -321,7 +328,7 @@ test('Free trial quota, compression, counters and upgrade preserve photos and gu
 });
 
 test('Email verification uses expiring single-use tokens without plaintext storage',async()=>{
- const u=await register('verify@example.com');
+ const u=await register('verify@example.com',{verified:false});
  assert.equal((await request('/api/auth/request-verification',{method:'POST',user:u})).status,200);
  const token=sentMail.at(-1).text.match(/#([a-f0-9]{64})/)[1];
  assert.equal(app.locals.db.prepare('SELECT 1 FROM email_verifications WHERE token_hash=?').get(token),undefined);
