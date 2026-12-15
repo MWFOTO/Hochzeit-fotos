@@ -330,7 +330,9 @@ body.fs-page {
 .fs-step--done .fs-step__mark { background: var(--fs-brand); border-color: var(--fs-brand); animation: fs-tick .35s ease both; }
 .fs-step__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .fs-step__title { font-size: 16px; font-weight: 700; color: var(--fs-text); }
-.fs-step--done .fs-step__title { color: var(--fs-subtle); text-decoration: line-through; }
+.fs-step--done .fs-step__title { color: var(--fs-subtle); }
+.fs-step__again { margin-top: 6px; }
+.fs-step__again .fs-btn { min-height: 34px; padding: 4px 12px; font-size: 13px; }
 .fs-step__hint { font-size: 13px; line-height: 1.45; color: var(--fs-muted); }
 .fs-step__body .fs-btn { align-self: flex-start; margin-top: 6px; }
 .fs-step:not(.fs-step--next) .fs-step__body .fs-btn--primary { background: transparent; color: var(--fs-brand); border-color: color-mix(in srgb, var(--fs-brand) 50%, transparent); box-shadow: none; }

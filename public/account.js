@@ -110,24 +110,17 @@
       const tabs=element('nav');tabs.className='event-tabs';tabs.setAttribute('aria-label','Veranstaltungsbereiche');card.append(tabs);
       const panels=[];
       const panelStore=element('div');panelStore.hidden=true;panelStore.className='event-panel-store';card.append(panelStore);
-      let eventDialog=null,dialogContent=null,dialogTitle=null;
-      const resetDialogContent=()=>{
+      // Paket C (15.12.2026): Bereiche erscheinen direkt unter den Reitern statt im Pop-up
+      const AREAS=['uebersicht','fotos','qr','einstellungen'];
+      const showPanel=async(index,scroll=true)=>{
         const photoManager=document.getElementById('photo-manager');const photoSlot=document.getElementById('photo-manager-slot');
-        panels.forEach((panel,index)=>{if(panel.parentElement===dialogContent){if(index===0)card.insertBefore(panel,tabs);else panelStore.append(panel);}panel.hidden=index!==0;});
-        if(photoManager.parentElement===dialogContent){photoManager.hidden=true;photoSlot.append(photoManager);}
-      };
-      const showPanel=async(index,openDialog=true)=>{
-        if(eventDialog?.open){resetDialogContent();eventDialog.close();}
-        const photoManager=document.getElementById('photo-manager');const photoSlot=document.getElementById('photo-manager-slot');
-        const panel=panels[index];if(!panel)return;
-        panel.hidden=false;
-        if(index!==0){panelStore.append(panel);panel.hidden=false;}
-        dialogContent.append(panel);
-        if(index===1){dialogContent.append(photoManager);photoManager.hidden=false;}else{photoManager.hidden=true;photoSlot.append(photoManager);}
-        dialogTitle.textContent=['Übersicht','Fotos','Gästezugang & QR','Einstellungen'][index];
-        tabs.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
-        if(openDialog)eventDialog.showModal();
-        if(index===1)await manage(event);
+        if(!panels[index])return;
+        panels.forEach((panel,i)=>{if(i===index){if(i!==0)card.insertBefore(panel,panelStore);panel.hidden=false;}else{panel.hidden=true;if(i!==0)panelStore.append(panel);}});
+        if(index===1){panels[1].after(photoManager);photoManager.hidden=false;photoManager.classList.add('is-inline');}else{photoManager.hidden=true;photoManager.classList.remove('is-inline');photoSlot.append(photoManager);}
+        tabs.querySelectorAll('button').forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===index));b.classList.toggle('is-active',i===index);});
+        const url=new URL(location.href);if(index)url.searchParams.set('bereich',AREAS[index]);else url.searchParams.delete('bereich');history.replaceState(null,'',url.pathname+url.search);
+        if(scroll)tabs.scrollIntoView({behavior:'smooth',block:'start'});
+        if(index===1){await manage(event);panels[1].dispatchEvent(new CustomEvent('finalsnap:panel-open'));}
       };
       let chooser=null;
       if(['pending','trial'].includes(event.status)&&!event.readOnly){
@@ -160,11 +153,11 @@
         // Dienstleister in der Nähe: vorerst ausgeblendet, kommt später als Premium-Option
         const photosSection=element('div');photosSection.className='event-section';photosSection.append(element('h3','Fotos & Live-Diashow'));card.append(photosSection);const photoActions=element('div');photoActions.className='actions';photosSection.append(photoActions);
         const accessSection=element('div');accessSection.className='event-section';accessSection.append(element('h3','QR-Code & Gästezugang'));card.append(accessSection);const accessActions=element('div');accessActions.className='actions';accessSection.append(accessActions);
-        const settings=element('details');settings.className='event-section event-settings';settings.open=true;settings.append(element('summary','Einstellungen & Freigabe'));card.append(settings);const settingsActions=element('div');settingsActions.className='actions';settings.append(element('p',event.readOnly?'Die Uploadzeit ist beendet. Gäste können die vorhandenen Fotos noch bis zum Ende der Downloadphase ansehen.':event.moderation?'Neue Fotos werden erst nach eurer Freigabe für alle Gäste mit Gästelink sichtbar.':'Neue Fotos werden automatisch freigegeben und sind für alle Gäste mit Gästelink sichtbar.'),settingsActions);if(event.event_date&&event.startsAt>Date.now()){const dateLabel=element('label','Veranstaltungsdatum ändern');const dateField=element('input');dateField.type='date';dateField.value=event.event_date;dateField.min=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin'}).format(new Date());dateLabel.append(dateField);settingsActions.append(dateLabel);button(settingsActions,'Datum speichern',async()=>{await api(`/api/event/${event.id}`,'PATCH',{eventDate:dateField.value});message.textContent='Veranstaltungsdatum gespeichert. Der Albumzeitraum wurde angepasst.';await load();});}
-        if(event.videoAvailable||event.video_greetings_enabled){
-          const videoPanel=element('details');
-          videoPanel.className='event-section';
-          videoPanel.append(element('summary','Videogrüße'));
+        const settings=element('div');settings.className='event-section event-settings';settings.append(element('h3','Einstellungen'));card.append(settings);const settingsTop=element('div');settingsTop.className='setting-block';settings.append(settingsTop);const settingsStatus=element('p');settingsStatus.className='setting-status';settingsStatus.setAttribute('role','status');settingsTop.after(settingsStatus);if(event.readOnly)settingsTop.append(element('p','Die Uploadzeit ist beendet. Gäste können die vorhandenen Fotos noch bis zum Ende der Downloadphase ansehen.'));if(event.event_date&&event.startsAt>Date.now()){const dateBox=element('div');dateBox.className='setting-block';dateBox.append(element('h4','Datum der Feier'));settings.append(dateBox);const dateLabel=element('label','Neues Datum');const dateField=element('input');dateField.type='date';dateField.value=event.event_date;dateField.min=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin'}).format(new Date());dateLabel.append(dateField);dateBox.append(dateLabel);button(dateBox,'Datum speichern',async()=>{await api(`/api/event/${event.id}`,'PATCH',{eventDate:dateField.value});message.textContent='Veranstaltungsdatum gespeichert. Der Albumzeitraum wurde angepasst.';await load();});}
+        if(event.videoAvailable&&(event.video_greetings_enabled||Number(event.videoCount)>0)){
+          const videoPanel=element('div');
+          videoPanel.className='event-videos';
+          videoPanel.append(element('h4','Videogrüße'));
           const videoList=element('div');
           const route=`/api/event/${encodeURIComponent(event.id)}/video-greetings`;
           const loadVideos=async()=>{
@@ -195,40 +188,35 @@
             }
           };
           videoPanel.append(videoList);
-          videoPanel.addEventListener('toggle',()=>{if(videoPanel.open)loadVideos().catch(report);});
+          photosSection.addEventListener('finalsnap:panel-open',()=>loadVideos().catch(report));
           photosSection.append(videoPanel);
-          if(event.videoAvailable&&!event.readOnly){
-            button(settingsActions,event.video_greetings_enabled?'Videogrußbox schließen':'Videogrußbox einschalten',async()=>{
-              await api(`/api/event/${event.id}`,'PATCH',{videoGreetings:!event.video_greetings_enabled});
-              await load();
-            });
-          }
         }
         panels.push(summarySection,photosSection,accessSection,settings);
         photosSection.hidden=true;accessSection.hidden=true;settings.hidden=true;panelStore.append(photosSection,accessSection,settings);
-        eventDialog=element('dialog');eventDialog.className='event-feature-dialog';eventDialog.setAttribute('aria-labelledby',`event-dialog-title-${event.id}`);
-        const dialogHeader=element('div');dialogHeader.className='event-dialog-header';dialogTitle=element('h2');dialogTitle.id=`event-dialog-title-${event.id}`;const dialogClose=element('button','Schließen ✕');dialogClose.type='button';dialogClose.className='secondary event-dialog-close';dialogClose.addEventListener('click',()=>eventDialog.close());dialogHeader.append(dialogTitle,dialogClose);
-        dialogContent=element('div');dialogContent.className='event-dialog-content';eventDialog.append(dialogHeader,dialogContent);card.append(eventDialog);
-        eventDialog.addEventListener('close',()=>{if(eventDialog.open)return;resetDialogContent();tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));});
-        eventDialog.addEventListener('click',e=>{if(e.target===eventDialog)eventDialog.close();});
-        ['Übersicht','Fotos','Gästezugang & QR','Einstellungen'].forEach((label,i)=>button(tabs,label,()=>showPanel(i,true)));
+        ['Übersicht','Fotos','Gästezugang & QR','Einstellungen'].forEach((label,i)=>button(tabs,label,()=>showPanel(i)));
         link(photoActions,'Galerie öffnen',event.guestUrl.replace('?','/gallery?'));
         link(photoActions,'Live-Diashow',event.guestUrl.replace('?','/slideshow?'));
-        link(photoActions,'Gästebuch ansehen',event.guestUrl.replace('?','/guestbook?'));
-        link(accessActions,'Gästebuch verwalten',`/event/${encodeURIComponent(event.id)}/guestbook`);
+        if(Number(event.guestbook_enabled)!==0)link(photoActions,'Gästebuch lesen',`/event/${encodeURIComponent(event.id)}/guestbook`);
         link(accessActions,'Extras für eure Gäste',`/event/${encodeURIComponent(event.id)}/extras`);
         link(photoActions,'Alle Fotos herunterladen',`/api/event/${event.id}/download`);
-        button(photoActions,'Fotos verwalten',()=>manage(event)).className='primary';
-        button(settingsActions,event.moderation?'Automatische Freigabe aktivieren':'Manuelle Freigabe aktivieren',async()=>{await api(`/api/event/${event.id}`,'PATCH',{moderation:!event.moderation});await load();});
-        button(settingsActions,event.guestbook_moderation?'Gästebuch: Freigabe ausschalten':'Gästebuch: Freigabe einschalten',async()=>{await api(`/api/event/${event.id}`,'PATCH',{guestbookModeration:!event.guestbook_moderation});await load();});
-        button(settingsActions,'Gästelink erneuern',async()=>{if(confirm('Achtung: Alle bisherigen Gästelinks und bereits gedruckten QR-Karten funktionieren danach nicht mehr. Möchtest du trotzdem einen neuen Link erstellen?')){await api(`/api/event/${event.id}/rotate-token`,'POST');await load();}});
+        if(!event.readOnly){
+          const row=element('label');row.className='setting-switch';
+          const text=element('span');text.append(element('strong','Fotos vorher prüfen'),element('small','Neue Fotos erscheinen erst im Album, wenn ihr sie freigegeben habt.'));
+          const toggle=element('input');toggle.type='checkbox';toggle.checked=!!event.moderation;toggle.setAttribute('role','switch');
+          const knob=element('span');knob.className='setting-switch__knob';knob.setAttribute('aria-hidden','true');
+          row.append(text,toggle,knob);settingsTop.append(row);
+          toggle.addEventListener('change',async()=>{toggle.disabled=true;try{await api(`/api/event/${event.id}`,'PATCH',{moderation:toggle.checked});event.moderation=toggle.checked?1:0;settingsStatus.textContent='Gespeichert.';document.dispatchEvent(new CustomEvent('finalsnap:event-changed',{detail:{event}}));}catch(error){toggle.checked=!toggle.checked;report(error);}finally{toggle.disabled=false;}});
+        }
+        const extrasHint=element('p');extrasHint.className='setting-note';extrasHint.append(document.createTextNode('Gästebuch, Fotoaufgaben und Videogrüße schaltet ihr unter '));const extrasLink=element('a','Extras für eure Gäste');extrasLink.href=`/event/${encodeURIComponent(event.id)}/extras`;extrasHint.append(extrasLink,document.createTextNode(' ein und aus.'));settingsTop.append(extrasHint);
+        const linkBox=element('div');linkBox.className='setting-block';linkBox.append(element('h4','Gästelink erneuern'),element('p','Nur nötig, wenn der Link in falsche Hände geraten ist. Bisherige Links und gedruckte QR-Karten funktionieren danach nicht mehr.'));settings.append(linkBox);
+        button(linkBox,'Neuen Gästelink erstellen',async()=>{if(confirm('Achtung: Alle bisherigen Gästelinks und bereits gedruckten QR-Karten funktionieren danach nicht mehr. Möchtest du trotzdem einen neuen Link erstellen?')){await api(`/api/event/${event.id}/rotate-token`,'POST');await load();}});
         document.dispatchEvent(new CustomEvent('finalsnap:event-rendered',{detail:{event,card,summarySection,accessSection,active:activeEvent===event.id}}));
       }
       const danger=element('details');danger.className='event-delete-bar';danger.append(element('summary','Veranstaltung entfernen'));card.append(danger);
       button(danger,'Event und Fotos endgültig löschen',async()=>{if(confirm('Event und alle Fotos endgültig löschen?')){await api(`/api/event/${event.id}`,'DELETE');document.getElementById('photo-manager').hidden=true;await load();}}).className='danger';
       if(chooser){chooser.classList.add('booking-panel');card.append(chooser);}
       section.append(card);
-      if(activeEvent){card.hidden=event.id!==activeEvent;open.hidden=true;if(event.id===activeEvent){tabs.hidden=false;if(event.guestUrl&&summarySection){summarySection.hidden=false;photoManager.hidden=true;}else photoManager.hidden=true;}}else{tabs.hidden=true;panels.forEach(panel=>panel.hidden=true);danger.hidden=true;}
+      if(activeEvent){card.hidden=event.id!==activeEvent;open.hidden=true;if(event.id===activeEvent){tabs.hidden=false;if(event.guestUrl&&summarySection){summarySection.hidden=false;photoManager.hidden=true;const area=AREAS.indexOf(new URLSearchParams(location.search).get('bereich')||'');showPanel(area>0?area:0,false).catch(report);}else photoManager.hidden=true;}}else{tabs.hidden=true;panels.forEach(panel=>panel.hidden=true);danger.hidden=true;}
 
     }
   }

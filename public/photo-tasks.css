@@ -27,3 +27,4 @@
 .pt-suggest-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .pt-adopted:empty { display: none; }
 .pt-adopted .ed-link { margin-left: 6px; }
+.pt-done { display: flex; justify-content: flex-start; margin-top: 8px; } .pt-done a { text-decoration: none; }
