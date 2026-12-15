@@ -55,7 +55,7 @@
       const eventFonts={classic:'Georgia,serif',palatino:'Palatino Linotype,Palatino,serif',modern:'Arial,sans-serif',verdana:'Verdana,sans-serif',relaxed:'Trebuchet MS,sans-serif',typewriter:'Courier New,monospace'};
       if(design.accent)document.documentElement.style.setProperty('--color-accent',design.accent);
       if(design.theme)document.body.dataset.designTheme=design.theme;
-      const title = document.querySelector('.event-title');
+      const title = document.querySelector('.event-title:not([data-keep-text])');
       if (title && (design.title||info.title)) {title.textContent=design.title||info.title;title.style.whiteSpace='pre-line';title.style.fontFamily=eventFonts[design.font]||eventFonts.classic;}
       const galleryHeader=document.querySelector('.gallery-header');
       if(galleryHeader&&design.hasCover) {
@@ -63,7 +63,7 @@
         if(!cover){cover=document.createElement('img');cover.className='event-design-cover';cover.alt='Titelmotiv der Veranstaltung';const eyebrow=galleryHeader.querySelector('.eyebrow');galleryHeader.insertBefore(cover,eyebrow||galleryHeader.firstChild);}
         cover.src=window.guestUrl(`/api/event/${encodeURIComponent(eventId)}/design-cover`);
       }
-      const subtitle = document.querySelector('.event-subtitle');
+      const subtitle = document.querySelector('.event-subtitle:not([data-keep-text])');
       if (subtitle) subtitle.textContent = info.readOnly
         ? `Der Albumzeitraum ist beendet. Fotos bleiben bis ${new Date(info.retentionUntil).toLocaleDateString('de-DE')} abrufbar.`
         : info.canManage
