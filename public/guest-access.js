@@ -46,6 +46,7 @@
     const guestbook=document.getElementById('guestbook-link');if(guestbook)guestbook.href=window.guestUrl(`/event/${encodeURIComponent(eventId)}/guestbook`);
     document.querySelectorAll('.game-task .button').forEach(item=>{item.hidden=info.readOnly;});
     const manage=document.getElementById('manage-back');if(manage){manage.hidden=!info.canManage;manage.href=`/dashboard?event=${encodeURIComponent(eventId)}`;}
+    const ownerTasks=document.getElementById('owner-tasks');if(ownerTasks){ownerTasks.hidden=!info.canManage;document.getElementById('owner-tasks-link').href=`/event/${encodeURIComponent(eventId)}/fotoaufgaben`;}
   }
   window.refreshEventQuota=refreshQuota;
   document.addEventListener('DOMContentLoaded',()=>{refreshQuota().catch(()=>{});if(!location.pathname.endsWith('/slideshow'))setInterval(()=>refreshQuota().catch(()=>{}),10000);});
