@@ -128,3 +128,7 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 
 ### 15.12.2026 · Claude · Branch `claude/fahrplan-paket-button`
 - Fehler behoben: Bei der Station „Paket buchen“ fehlte der Button. Der Fahrplan wird gebaut, bevor der Bereich „Paket & Buchung“ existiert (`finalsnap:event-rendered` kommt vor `card.append(chooser)`). Jetzt sucht „Paket ansehen“ den Bereich erst beim Klick, klappt ihn auf und springt hin. Der Buchungstext verweist nicht mehr auf den entfernten Button „Fotos verwalten“.
+
+### 15.12.2026 · ChatGPT · Branch `codex/bestaetigung-fotospeicher`
+- Auf Matthias’ Auftrag die Bestellbestätigung für zukünftige Feiern korrigiert. HTML, Klartext und Leistungstext verwenden das gebuchte Kontingent. Originalauflösung, GPS-Entfernung und kleinere Galerieversionen sind erklärt.
+- Testzahlung und Vorabtest getrennt. Checkout-Test ergänzt. Acht lokale Kombinationen von Datum, Zahlungsmodus und Speicherlimit geprüft. Freigabe für Merge und Deploy nach erfolgreichen Tests erteilt.
