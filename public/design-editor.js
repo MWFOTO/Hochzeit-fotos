@@ -41,7 +41,11 @@
   async function blobImage(url) { const r = await fetch(url); if (!r.ok) throw new Error('Bild nicht gefunden'); return loadImage(URL.createObjectURL(await r.blob())); }
 
   /* ---------- Daten der Karte ---------- */
+  const isOwn = () => document.querySelector('input[name="designMode"]:checked')?.value === 'own';
+  const qrPosition = () => isOwn() && $('#ownHasQr').checked ? 'none' : ($('#qrPlacement').value || 'center');
   const address = () => document.querySelector('input[name="address"]:checked')?.value === 'du' ? 'du' : 'ihr';
+  // Bis zu drei Zeilen, leere Zeilen fallen weg
+  const titleText = () => $('#eventTitle').value.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 3).join('\n');
   function cardTexts() { const out = {}; for (const [key, sel] of Object.entries(textFields)) { const v = $(sel).value.replace(/\s+/g, ' ').trim(); if (v) out[key] = v; } return out; }
   // Für Vorschau und Druck: leere Felder bekommen die grauen Beispieltexte
   function cardTextsWithSamples() { const out = {}; for (const [key, sel] of Object.entries(textFields)) { const v = $(sel).value.replace(/\s+/g, ' ').trim(); out[key] = v || $(sel).placeholder; } return out; }
@@ -49,11 +53,11 @@
     const date = state.event?.eventDate ? new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${state.event.eventDate}T12:00:00`)) : '';
     return {
       template, accent, format, date,
-      title: $('#eventTitle').value.trim() || SAMPLE_TITLE,
+      title: titleText() || SAMPLE_TITLE,
       occasionLabel: occasionLabels[$('#occasion').value] || occasionLabels.other,
       fontFamily: fonts[state.font] || fonts.classic,
-      customArtwork: $('#customArtwork').checked && !!assets.image,
-      qrPosition: $('#qrPlacement').value || 'center',
+      customArtwork: isOwn() && !!assets.image,
+      qrPosition: qrPosition(),
       ...cardTextsWithSamples()
     };
   }
@@ -135,7 +139,7 @@
     markTemplate(); schedulePreview();
     if (user) {
       scheduleSave(); scheduleThumbs();
-      if (t.needsPhoto && !assets.image) { $('#uploadBox').open = true; setStatus('Tipp: Ladet in Schritt 2 unter „Eigenes Foto“ ein Bild hoch.'); }
+      if (t.needsPhoto && !assets.image) { $('#uploadBox').open = true; setStatus('Tipp: Ladet in Schritt 2 unter „Eigenes Foto für die Vorlage“ ein Bild hoch.'); }
     }
   }
 
@@ -145,9 +149,9 @@
   async function save() {
     try {
       await api(`${endpoint}/design`, 'PATCH', { design: {
-        title: $('#eventTitle').value.trim(), occasion: $('#occasion').value,
+        title: titleText(), occasion: $('#occasion').value,
         theme: tpl.get(state.template).theme, cardTemplate: state.template, accent: state.accent, font: state.font,
-        customArtwork: $('#customArtwork').checked, qrPosition: $('#qrPlacement').value, cardText: cardTexts()
+        customArtwork: isOwn(), qrPosition: qrPosition(), cardText: cardTexts()
       } });
       setStatus('✓ Gespeichert');
     } catch (error) { setStatus(error.message); }
@@ -156,6 +160,7 @@
   /* ---------- Schritte ---------- */
   function go(step) {
     step = Math.min(4, Math.max(1, Number(step) || 1));
+    if (step === 2 && isOwn()) step = 1;
     $$('.ed-panel').forEach(p => { p.hidden = Number(p.dataset.panel) !== step; });
     document.body.dataset.step = String(step);
     $$('.ed-step').forEach(b => { const n = Number(b.dataset.goto); b.classList.toggle('is-active', n === step); b.classList.toggle('is-done', n < step); if (n === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
@@ -175,7 +180,13 @@
 
   /* ---------- Downloads ---------- */
   const fullCanvas = () => tpl.render(printData(), assets);
-  function needsName() { if ($('#eventTitle').value.trim() || ($('#customArtwork').checked && assets.image)) return false; $('#downloadStatus').innerHTML = ''; const msg = document.createTextNode('Bitte tragt zuerst in Schritt 2 den Namen für die Karte ein. '); const link = document.createElement('button'); link.type = 'button'; link.className = 'ed-link'; link.dataset.goto = '2'; link.textContent = 'Zu Schritt 2'; $('#downloadStatus').append(msg, link); return true; }
+  function needsName() {
+    if (isOwn() ? !!assets.image : !!$('#eventTitle').value.trim()) return false;
+    $('#downloadStatus').textContent = '';
+    const msg = document.createTextNode(isOwn() ? 'Bitte ladet zuerst in Schritt 1 euer Design hoch. ' : 'Bitte tragt zuerst in Schritt 2 den Namen für die Karte ein. ');
+    const link = document.createElement('button'); link.type = 'button'; link.className = 'ed-link'; link.dataset.goto = isOwn() ? '1' : '2'; link.textContent = isOwn() ? 'Zu Schritt 1' : 'Zu Schritt 2';
+    $('#downloadStatus').append(msg, link); return true;
+  }
   const toBlob = canvas => new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('Die Datei konnte nicht erstellt werden.')), 'image/png'));
   function download(blob, name) { const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   $('#pngButton').addEventListener('click', async () => {
@@ -196,26 +207,83 @@
     finally { button.disabled = false; }
   });
 
-  /* ---------- Eigenes Bild ---------- */
-  $('#coverUpload').addEventListener('change', async event => {
+  /* ---------- Eigenes Bild / eigenes Design ---------- */
+  function showCover(name) {
+    $$('.js-cover-name').forEach(n => { n.textContent = name ? `✓ ${name}` : (n.closest('#ownMode') ? 'Noch kein Design hochgeladen.' : 'Noch kein eigenes Foto ausgewählt.'); });
+    $$('.js-cover-remove').forEach(b => { b.hidden = !name; });
+  }
+  $$('.js-cover-input').forEach(input => input.addEventListener('change', async event => {
     const file = event.target.files?.[0]; if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) { $('#uploadFilename').textContent = 'Bitte eine JPG-, PNG- oder WEBP-Datei bis 8 MB wählen.'; event.target.value = ''; return; }
-    $('#uploadFilename').textContent = 'Bild wird gespeichert …';
+    const names = $$('.js-cover-name');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) { names.forEach(n => { n.textContent = 'Bitte eine JPG-, PNG- oder WEBP-Datei bis 8 MB wählen.'; }); event.target.value = ''; return; }
+    names.forEach(n => { n.textContent = 'Wird gespeichert …'; });
     try {
       const form = new FormData(); form.append('cover', file, file.name);
       await api(`${endpoint}/design-cover`, 'POST', form);
       assets.image = await blobImage(`${endpoint}/design-cover`);
-      $('#uploadFilename').textContent = `✓ ${file.name}`; $('#customArtwork').disabled = false;
-      if (state.template !== 'foto' && !$('#customArtwork').checked) chooseTemplate('foto', true);
-      schedulePreview(); scheduleThumbs();
-    } catch (error) { $('#uploadFilename').textContent = error.message; }
+      showCover(file.name);
+      if (!isOwn() && state.template !== 'foto') chooseTemplate('foto', true);
+      schedulePreview(); scheduleThumbs(); scheduleSave();
+    } catch (error) { names.forEach(n => { n.textContent = error.message; }); }
+    finally { event.target.value = ''; }
+  }));
+  $$('.js-cover-remove').forEach(button => button.addEventListener('click', async () => {
+    if (!confirm(isOwn() ? 'Euer hochgeladenes Design wirklich entfernen?' : 'Euer Foto wirklich entfernen?')) return;
+    button.disabled = true;
+    try {
+      await api(`${endpoint}/design-cover`, 'DELETE');
+      assets.image = null; showCover('');
+      if (state.template === 'foto') chooseTemplate('verlauf', false);
+      schedulePreview(); scheduleThumbs(); scheduleSave();
+    } catch (error) { $$('.js-cover-name').forEach(n => { n.textContent = error.message; }); }
+    finally { button.disabled = false; }
+  }));
+
+  /* ---------- Zwei Wege: Vorlage oder eigenes Design ---------- */
+  function applyMode() {
+    const own = isOwn();
+    $('#templateMode').hidden = own; $('#ownMode').hidden = !own;
+    document.body.classList.toggle('is-own', own);
+    $('#backFromPrint').dataset.goto = own ? '1' : '2';
+    $('#backFromPrint').textContent = own ? '← Eigenes Design' : '← Texte & Farben';
+    const hasQr = $('#ownHasQr').checked; $('#qrPlacement').hidden = $('#qrPlacementLabel').hidden = hasQr;
+    updatePrompt();
+  }
+  $$('input[name="designMode"]').forEach(r => r.addEventListener('change', () => { applyMode(); schedulePreview(); scheduleSave(); }));
+  $('#ownHasQr').addEventListener('change', () => { applyMode(); schedulePreview(); scheduleSave(); });
+
+  /* ---------- Prompt-Vorlage für KI-Bildprogramme ---------- */
+  const promptOccasions = { wedding: 'eine Hochzeit', birthday: 'einen Geburtstag', party: 'eine Party', summer: 'ein Sommerfest', company: 'eine Firmenfeier', jubilee: 'ein Jubiläum', graduation: 'eine Abschlussfeier', other: 'eine Feier' };
+  const promptFormats = { tent: 'eine Tischkarte im Hochformat, Seitenverhältnis wie DIN A5 (1 : 1,41)', card: 'eine kleine Karte im Hochformat, Seitenverhältnis wie DIN A6 (1 : 1,41)', poster: 'ein Willkommensposter im Hochformat, Seitenverhältnis wie DIN A4 (1 : 1,41)' };
+  const promptStyles = { elegant: 'elegant und zeitlos, ruhige Farben, feine Linien, edle Schrift', romantic: 'romantisch mit zarten Blumen und Aquarell-Elementen, sanfte Farben', playful: 'bunt, fröhlich und verspielt, mit Konfetti und lockerer Schrift', modern: 'modern und minimalistisch, viel Weißraum, klare Schrift', natural: 'natürlich im Boho-Stil, Pampasgras, Erdtöne, Naturmaterialien', party: 'Partystimmung mit Glitzer, Lichtern und kräftigen Farben' };
+  const promptPositions = { center: 'in der Mitte der Karte, leicht unterhalb der Mitte', lowerCenter: 'unten mittig', lowerRight: 'unten rechts' };
+  function updatePrompt() {
+    const names = $('#promptNames').value.trim() || '[EURE NAMEN]';
+    const extra = $('#promptExtra').value.trim();
+    const pos = qrPosition();
+    const lines = [
+      `Erstelle ein druckfertiges Kartendesign für ${promptOccasions[$('#promptOccasion').value] || promptOccasions.other}: ${promptFormats[$('#promptFormat').value] || promptFormats.tent}.`,
+      `Stil: ${promptStyles[$('#promptStyle').value] || promptStyles.elegant}.`,
+      `Schreibe gut lesbar und exakt so geschrieben groß auf die Karte: „${names}“.`,
+      extra ? `Darunter etwas kleiner: „${extra}“.` : '',
+      'Dazu eine kurze Zeile: „Scannt den Code und teilt eure Fotos mit uns“.',
+      pos === 'none' ? '' : `Wichtig: Lass ${promptPositions[pos] || promptPositions.center} eine freie, einfarbig helle, quadratische Fläche von etwa einem Drittel der Kartenbreite frei. Dort wird später ein QR-Code eingesetzt. Zeichne selbst keinen QR-Code, keinen Barcode und kein Muster in diese Fläche.`,
+      'Keine Wasserzeichen, kein Rahmen ganz am Rand und wichtige Inhalte mit etwas Abstand zum Rand, damit beim Druck nichts abgeschnitten wird.'
+    ];
+    $('#promptText').value = lines.filter(Boolean).join('\n');
+  }
+  ['#promptNames', '#promptExtra'].forEach(sel => $(sel).addEventListener('input', updatePrompt));
+  ['#promptOccasion', '#promptFormat', '#promptStyle'].forEach(sel => $(sel).addEventListener('change', updatePrompt));
+  $('#copyPrompt').addEventListener('click', async () => {
+    updatePrompt();
+    try { await navigator.clipboard.writeText($('#promptText').value); $('#copyStatus').textContent = '✓ Kopiert – jetzt in euer KI-Programm einfügen.'; }
+    catch { $('#promptText').select(); $('#copyStatus').textContent = 'Bitte den markierten Text mit Strg/Cmd + C kopieren.'; }
   });
-  $('#customArtwork').addEventListener('change', () => { const on = $('#customArtwork').checked; $('#qrPlacement').hidden = !on; $('#qrPlacementLabel').hidden = !on; schedulePreview(); scheduleSave(); });
 
   /* ---------- Eingaben ---------- */
   ['#eventTitle', ...Object.values(textFields)].forEach(sel => $(sel).addEventListener('input', () => { schedulePreview(); scheduleSave(); }));
   $('#fontStyle').addEventListener('change', () => { state.font = $('#fontStyle').value; schedulePreview(); scheduleSave(); });
-  $('#qrPlacement').addEventListener('change', () => { schedulePreview(); scheduleSave(); });
+  $('#qrPlacement').addEventListener('change', () => { updatePrompt(); schedulePreview(); scheduleSave(); });
   $('#occasion').addEventListener('change', () => { state.variant = 0; suggestTexts(); schedulePreview(); scheduleSave(); });
   $$('input[name="address"]').forEach(r => r.addEventListener('change', () => { suggestTexts(); schedulePreview(); scheduleSave(); }));
   $('#suggestText').addEventListener('click', () => { state.variant++; suggestTexts(true); schedulePreview(); scheduleSave(); });
@@ -240,18 +308,21 @@
     $('#eventTitle').value = event.designSaved ? (design.title || '') : '';
     $('#occasion').value = design.occasion || 'other';
     state.font = fonts[design.font] ? design.font : 'palatino'; $('#fontStyle').value = state.font;
-    $('#customArtwork').checked = !!design.customArtwork;
-    $('#qrPlacement').value = design.qrPosition || 'center';
-    $('#qrPlacement').hidden = $('#qrPlacementLabel').hidden = !design.customArtwork;
+    $(`input[name="designMode"][value="${design.customArtwork ? 'own' : 'template'}"]`).checked = true;
+    $('#ownHasQr').checked = design.qrPosition === 'none';
+    $('#qrPlacement').value = design.qrPosition && design.qrPosition !== 'none' ? design.qrPosition : 'center';
+    $('#promptOccasion').value = design.occasion || 'other';
+    if (event.designSaved && design.title) { const [first, ...rest] = design.title.split('\n'); $('#promptNames').value = first; $('#promptExtra').value = rest.join(' '); }
+    applyMode();
     const savedTexts = design.cardText || {};
     if (/^(DU|DEIN|TEILE DEINE)/.test(savedTexts.backKicker || '') || /\b(du|dein|deine|teile)\b/i.test(savedTexts.invite || '')) $('input[name="address"][value="du"]').checked = true;
     chooseTemplate(design.cardTemplate || 'verlauf', false);
     setAccent(design.accent || tpl.get(state.template).accent, false);
     suggestTexts();
     if (event.designSaved) for (const [key, sel] of Object.entries(textFields)) $(sel).value = savedTexts[key] || '';
-    for (const [id, p] of [['#qrOnlyPng', '/qr'], ['#qrOnlySvg', '/qr.svg'], ['#qrOnlyPdf', '/qr.pdf']]) $(id).href = `${endpoint}${p}`;
+    for (const [cls, p] of [['.js-qr-png', '/qr'], ['.js-qr-svg', '/qr.svg'], ['.js-qr-pdf', '/qr.pdf']]) $$(cls).forEach(a => { a.href = `${endpoint}${p}`; });
     assets.qr = await blobImage(`${endpoint}/qr`);
-    if (design.hasCover) { try { assets.image = await blobImage(`${endpoint}/design-cover`); $('#uploadFilename').textContent = '✓ Eigenes Bild gespeichert'; $('#customArtwork').disabled = false; } catch {} }
+    if (design.hasCover) { try { assets.image = await blobImage(`${endpoint}/design-cover`); showCover('Bild gespeichert'); } catch {} }
     state.loaded = true;
     renderPreview(); renderThumbs();
     const fromHash = /#schritt-([1-4])/.exec(location.hash)?.[1];

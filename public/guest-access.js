@@ -56,7 +56,7 @@
       if(design.accent)document.documentElement.style.setProperty('--color-accent',design.accent);
       if(design.theme)document.body.dataset.designTheme=design.theme;
       const title = document.querySelector('.event-title');
-      if (title && (design.title||info.title)) {title.textContent=design.title||info.title;title.style.fontFamily=eventFonts[design.font]||eventFonts.classic;}
+      if (title && (design.title||info.title)) {title.textContent=design.title||info.title;title.style.whiteSpace='pre-line';title.style.fontFamily=eventFonts[design.font]||eventFonts.classic;}
       const galleryHeader=document.querySelector('.gallery-header');
       if(galleryHeader&&design.hasCover) {
         let cover=galleryHeader.querySelector('.event-design-cover');

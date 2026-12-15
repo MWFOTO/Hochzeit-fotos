@@ -206,15 +206,18 @@
   var FRAMED = { klassik: 1, nacht: 1, winter: 1 };
   function drawPanel(ctx, P, d, assets, back) {
     var t = T[d.template] || T.verlauf, u = P.u, cx = P.x + P.w / 2;
-    if (d.customArtwork && assets.image) coverImage(ctx, assets.image, P.x, P.y, P.w, P.h);
-    else t.bg(ctx, P, d, assets.image);
+    var ownArt = d.customArtwork && assets.image;
+    if (!ownArt) t.bg(ctx, P, d, assets.image);
     if (back) { ctx.save(); ctx.translate(cx, P.y + P.h / 2); ctx.rotate(Math.PI); ctx.translate(-cx, -(P.y + P.h / 2)); }
+    // Eigenes Design wird auf der Rückseite mitgedreht, damit es nach dem Falten richtig herum steht
+    if (ownArt) coverImage(ctx, assets.image, P.x, P.y, P.w, P.h);
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
 
     if (d.customArtwork) {
       var q0 = P.w * (d.format === 'poster' ? .26 : .32);
       var pos = d.qrPosition === 'lowerRight' ? [P.x + P.w * .75, P.y + P.h * .76] : d.qrPosition === 'lowerCenter' ? [cx, P.y + P.h * .76] : [cx, P.y + P.h * .64];
-      qrBox(ctx, d, assets, pos[0] - q0 / 2, pos[1] - q0 / 2, q0, u, false);
+      // „none“: Der QR-Code ist schon im eigenen Design enthalten
+      if (d.qrPosition !== 'none') qrBox(ctx, d, assets, pos[0] - q0 / 2, pos[1] - q0 / 2, q0, u, false);
       if (back) ctx.restore();
       return;
     }
@@ -228,12 +231,18 @@
     var invite = back ? (d.backInvite || 'Scannen, Fotos teilen und feiern.') : (d.invite || 'Macht mit und ladet eure Fotos in unser gemeinsames Album.');
     var kSize = 2.3 * u, tSize = (P.w / P.h > .8 ? 7 : 8) * u * (t.titleScale || 1) * (t.compact ? .85 : 1), dSize = 2 * u, iSize = 3.1 * u, cSize = 2 * u;
     var titleFont = (t.italicTitle ? 'italic ' : '') + (t.titleWeight || 500) + ' ' + tSize + 'px ' + d.fontFamily;
-    ctx.font = titleFont; var titleLines = wrapLines(ctx, d.title, P.w * .76, 2);
+    // Titel: erste Zeile groß, weitere Zeilen (z. B. ein Motto) etwas kleiner
+    var titleParts = String(d.title || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    var subSize = tSize * .55, subFont = (t.italicTitle ? 'italic ' : '') + (t.titleWeight || 500) + ' ' + subSize + 'px ' + d.fontFamily;
+    ctx.font = titleFont; var titleLines = wrapLines(ctx, titleParts[0] || '', P.w * .76, 2).map(function (l) { return { text: l, font: titleFont, h: tSize * 1.08 }; });
+    ctx.font = subFont;
+    titleParts.slice(1).forEach(function (part) { wrapLines(ctx, part, P.w * .76, 2).forEach(function (l) { if (titleLines.length < 4) titleLines.push({ text: l, font: subFont, h: subSize * 1.25 }); }); });
+    var titleH = titleLines.reduce(function (sum, l, i) { return sum + l.h + (i > 0 && l.font !== titleLines[i - 1].font ? l.h * .15 : 0); }, 0);
     ctx.font = 'italic ' + iSize + 'px ' + d.fontFamily; var inviteLines = wrapLines(ctx, invite, P.w * .7, 2);
     var gap = P.h * (t.compact ? .028 : .036);
 
     // Höhe des Textblocks, damit QR-Größe und senkrechte Mitte stimmen
-    var textH = kSize + gap * .9 + titleLines.length * tSize * 1.08 + gap * .6 + (t.ornament ? P.h * .03 : 0) + (d.date ? dSize + gap : 0) + inviteLines.length * iSize * 1.3 + gap * (framed ? 1.5 : 1.1);
+    var textH = kSize + gap * .9 + titleH + gap * .6 + (t.ornament ? P.h * .03 : 0) + (d.date ? dSize + gap : 0) + inviteLines.length * iSize * 1.3 + gap * (framed ? 1.5 : 1.1);
     var capH = gap * .9 + cSize;
     var want = P.w * (d.format === 'poster' ? .27 : .33), pad = want * .06;
     var qr = Math.max(P.w * .24, Math.min(want, regionBottom - regionTop - textH - capH - pad * 2));
@@ -242,9 +251,9 @@
 
     ctx.fillStyle = kickColor; ctx.font = '700 ' + kSize + 'px Arial'; spaced(ctx, .5 * u); ctx.fillText(kicker, cx, y, P.w * .8); spaced(ctx, 0);
     y += kSize + gap * .9;
-    ctx.fillStyle = t.ink; ctx.font = titleFont;
-    titleLines.forEach(function (line, i) { ctx.fillText(line, cx, y + i * tSize * 1.08, P.w * .8); });
-    y += titleLines.length * tSize * 1.08 + gap * .6;
+    ctx.fillStyle = t.ink;
+    titleLines.forEach(function (line, i) { if (i > 0 && line.font !== titleLines[i - 1].font) y += line.h * .15; ctx.font = line.font; ctx.fillText(line.text, cx, y, P.w * .8); y += line.h; });
+    y += gap * .6;
     if (t.ornament) { ornament(ctx, cx, y + P.h * .01, P.w * .3, d.accent, u); y += P.h * .03; }
     if (d.date) { ctx.fillStyle = t.soft; ctx.font = '600 ' + dSize + 'px Arial'; spaced(ctx, .35 * u); ctx.fillText(d.date.toUpperCase(), cx, y); spaced(ctx, 0); y += dSize + gap; }
     ctx.fillStyle = t.soft; ctx.font = 'italic ' + iSize + 'px ' + d.fontFamily;

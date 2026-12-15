@@ -176,7 +176,7 @@ function createApp(options = {}) {
       accent:/^#[0-9a-f]{6}$/i.test(design.accent||'')?design.accent:'#e99a69',
       font:['classic','palatino','modern','verdana','relaxed','typewriter'].includes(design.font)?design.font:'classic',
       customArtwork:design.customArtwork===true,
-      qrPosition:['center','lowerCenter','lowerRight'].includes(design.qrPosition)?design.qrPosition:'center',
+      qrPosition:['center','lowerCenter','lowerRight','none'].includes(design.qrPosition)?design.qrPosition:'center',
       cardText:cardText(design.cardText),
       cardTemplate:CARD_TEMPLATES.includes(design.cardTemplate)?design.cardTemplate:'verlauf',
       hasCover:typeof design.coverFilename==='string'&&/^[a-z0-9-]+\.jpg$/.test(design.coverFilename)
@@ -774,13 +774,14 @@ function createApp(options = {}) {
     if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
     const value=req.body?.design;
     if(!value||typeof value!=='object'||Array.isArray(value))return fail(res,400,'Bitte ein gültiges Design senden.');
-    const title=String(value.title||'').trim();
+    // Titel darf bis zu drei Zeilen haben (z. B. Namen und darunter ein Motto)
+    const title=String(value.title||'').replace(/\r\n?/g,'\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').split('\n').map(line=>line.replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,3).join('\n');
     const occasion=String(value.occasion||'');
     const theme=String(value.theme||'');
     const accent=String(value.accent||'');
     const font=String(value.font||'');
-    if(title.length>80||!['wedding','birthday','party','summer','company','jubilee','graduation','other'].includes(occasion)||!['afterglow','midnight','garden'].includes(theme)||!/^#[0-9a-f]{6}$/i.test(accent)||!['classic','palatino','modern','verdana','relaxed','typewriter'].includes(font))return fail(res,400,'Bitte prüfe Titel, Anlass, Vorlage, Farbe und Schrift.');
-    const qrPosition=['center','lowerCenter','lowerRight'].includes(value.qrPosition)?value.qrPosition:'center';
+    if(title.length>100||!['wedding','birthday','party','summer','company','jubilee','graduation','other'].includes(occasion)||!['afterglow','midnight','garden'].includes(theme)||!/^#[0-9a-f]{6}$/i.test(accent)||!['classic','palatino','modern','verdana','relaxed','typewriter'].includes(font))return fail(res,400,'Bitte prüfe Titel, Anlass, Vorlage, Farbe und Schrift.');
+    const qrPosition=['center','lowerCenter','lowerRight','none'].includes(value.qrPosition)?value.qrPosition:'center';
     const cardTemplate=CARD_TEMPLATES.includes(value.cardTemplate)?value.cardTemplate:(readDesign(req.event).cardTemplate||'verlauf');
     const design={...readDesign(req.event),title,occasion,theme,accent,font,customArtwork:value.customArtwork===true,qrPosition,cardText:cardText(value.cardText),cardTemplate};
     db.prepare('UPDATE events SET design_json=?,design_saved=1 WHERE id=?').run(JSON.stringify(design),req.event.id);
@@ -882,6 +883,17 @@ function createApp(options = {}) {
       fs.rmSync(req.file.path,{force:true});
       fs.rmSync(processed,{force:true});
     }
+  }));
+  // Eigenes Bild bzw. fertige Karte wieder entfernen
+  app.delete('/api/event/:eventId/design-cover',loginRequired,owner,wrap(async(req,res)=>{
+    if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
+    const current=readDesign(req.event),previous=current.coverFilename;
+    const next={...current,customArtwork:false};delete next.coverFilename;
+    db.prepare('UPDATE events SET design_json=? WHERE id=?').run(JSON.stringify(next),req.event.id);
+    if(typeof previous==='string'&&/^design-[a-z0-9-]+\.jpg$/.test(previous)){
+      try{await photoStorage.deletePhoto(req.event.id,previous);await backupService.deletePhoto(req.event.id,previous);}catch(error){console.error('Designmotiv konnte nicht gelöscht werden:',error.message);}
+    }
+    res.json({success:true,design:publicDesign(lookup(req.event.id))});
   }));
   const isUploadBusy=id=>eventUploads.isBusy(id);
   function recordUploadFailure(eventId,errorOrReason){

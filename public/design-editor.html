@@ -27,9 +27,55 @@
       <!-- Schritt 1: Vorlage -->
       <div class="ed-panel" data-panel="1">
         <h1>Wählt eure Vorlage</h1>
-        <p class="ed-lead">Sucht euch einen Stil aus. Euren Namen setzen wir automatisch ein – Farben und Texte passt ihr im nächsten Schritt an.</p>
-        <div class="tpl-grid" id="templateGrid" role="radiogroup" aria-label="Kartenvorlage"></div>
-        <div class="ed-nav"><span></span><button type="button" class="ed-primary" data-goto="2">Weiter: Texte &amp; Farben <span aria-hidden="true">→</span></button></div>
+        <p class="ed-lead">Gestaltet eure Karte mit einer unserer Vorlagen – oder ladet ein eigenes Design hoch, z. B. aus Canva oder Photoshop.</p>
+        <div class="ed-mode" role="radiogroup" aria-label="Wie wollt ihr eure Karte gestalten?">
+          <label class="ed-mode-card"><input type="radio" name="designMode" value="template" checked><strong>Vorlage gestalten</strong><small>Stil wählen, Namen eintragen, fertig.</small></label>
+          <label class="ed-mode-card"><input type="radio" name="designMode" value="own"><strong>Eigenes Design hochladen</strong><small>Eure fertige Karte – wir setzen den QR-Code darauf.</small></label>
+        </div>
+
+        <div id="templateMode">
+          <div class="tpl-grid" id="templateGrid" role="radiogroup" aria-label="Kartenvorlage"></div>
+          <div class="ed-nav"><span></span><button type="button" class="ed-primary" data-goto="2">Weiter: Texte &amp; Farben <span aria-hidden="true">→</span></button></div>
+        </div>
+
+        <div id="ownMode" hidden>
+          <div class="ed-card ed-own-step">
+            <h2><b>1</b> QR-Code herunterladen</h2>
+            <p class="ed-hint">Für Photoshop, Canva &amp; Co. Plant auf eurer Karte eine freie, helle Fläche von mindestens 3 × 3 cm ein. Ihr könnt den QR-Code selbst einbauen – oder die Fläche frei lassen, dann setzen wir ihn beim Drucken darauf.</p>
+            <div class="ed-qr-only"><a class="js-qr-png" download>PNG</a><a class="js-qr-svg" download>SVG</a><a class="js-qr-pdf" download>PDF · 10 cm</a></div>
+          </div>
+
+          <details class="ed-card ed-more ed-own-step" id="promptBox">
+            <summary><b>2</b> Design mit KI erstellen lassen <span>optional</span></summary>
+            <p class="ed-hint">Füllt die Felder aus und kopiert den fertigen Text in ein KI-Bildprogramm eurer Wahl. FinalSnap schickt dabei nichts weiter – das macht ihr selbst.</p>
+            <div class="ed-two">
+              <div><label class="ed-label" for="promptOccasion">Anlass</label>
+                <select id="promptOccasion"><option value="wedding">Hochzeit</option><option value="birthday">Geburtstag</option><option value="party">Party</option><option value="summer">Sommerfest</option><option value="company">Firmenfeier</option><option value="jubilee">Jubiläum</option><option value="graduation">Abschlussfeier</option><option value="other">Andere Feier</option></select></div>
+              <div><label class="ed-label" for="promptFormat">Format</label>
+                <select id="promptFormat"><option value="tent">Tischaufsteller (Hochformat, A5)</option><option value="card">QR-Karte (A6)</option><option value="poster">Willkommensposter (A4)</option></select></div>
+            </div>
+            <label class="ed-label" for="promptNames">Name(n) auf der Karte</label>
+            <input id="promptNames" maxlength="80" autocomplete="off" placeholder="z. B. Marcel &amp; Hans">
+            <label class="ed-label" for="promptExtra">Was soll noch auf die Karte?</label>
+            <input id="promptExtra" maxlength="120" autocomplete="off" placeholder="z. B. Wir werden endlich erwachsen">
+            <label class="ed-label" for="promptStyle">Stil</label>
+            <select id="promptStyle"><option value="elegant">Elegant &amp; zeitlos</option><option value="romantic">Romantisch mit Blumen</option><option value="playful">Bunt &amp; verspielt</option><option value="modern">Modern &amp; minimalistisch</option><option value="natural">Natürlich &amp; boho</option><option value="party">Party &amp; Glitzer</option></select>
+            <label class="ed-label" for="promptText">Euer Prompt</label>
+            <textarea id="promptText" rows="7" readonly></textarea>
+            <div class="ed-prompt-actions"><button type="button" class="ed-ghost" id="copyPrompt">Prompt kopieren</button><span class="ed-hint" id="copyStatus" role="status" aria-live="polite"></span></div>
+          </details>
+
+          <div class="ed-card ed-own-step">
+            <h2><b>3</b> Fertiges Design hochladen</h2>
+            <label class="ed-drop" for="ownUpload"><span aria-hidden="true">↥</span><span><strong>Design auswählen</strong><small>PNG, JPG oder WEBP · bis 8 MB</small></span></label>
+            <input class="visually-hidden js-cover-input" id="ownUpload" type="file" accept="image/png,image/jpeg,image/webp">
+            <div class="ed-file"><p class="ed-hint js-cover-name" aria-live="polite">Noch kein Design hochgeladen.</p><button type="button" class="ed-link ed-danger js-cover-remove" hidden>Design entfernen</button></div>
+            <label class="ed-check"><input id="ownHasQr" type="checkbox"> Der QR-Code ist schon in meinem Design – nichts mehr darüberlegen.</label>
+            <label class="ed-label" for="qrPlacement" id="qrPlacementLabel">Position des QR-Codes</label>
+            <select id="qrPlacement"><option value="center">Mitte</option><option value="lowerCenter">Unten mittig</option><option value="lowerRight">Unten rechts</option></select>
+          </div>
+          <div class="ed-nav"><span></span><button type="button" class="ed-primary" data-goto="3">Weiter: Drucken <span aria-hidden="true">→</span></button></div>
+        </div>
       </div>
 
       <!-- Schritt 2: Texte und Farben -->
@@ -38,8 +84,9 @@
         <p class="ed-lead">Tragt euren Namen ein. Die grauen Beispieltexte nutzen wir, solange ihr nichts Eigenes schreibt – die Vorschau passt sich sofort an.</p>
 
         <div class="ed-card">
-          <label class="ed-label" for="eventTitle">Name auf der Karte</label>
-          <input id="eventTitle" maxlength="80" autocomplete="off" placeholder="Musterveranstaltung">
+          <label class="ed-label" for="eventTitle">Was soll auf die Karte?</label>
+          <textarea id="eventTitle" rows="2" maxlength="100" autocomplete="off" placeholder="Musterveranstaltung"></textarea>
+          <p class="ed-hint">Mit Enter beginnt eine neue Zeile, z. B. für ein Motto unter euren Namen. Die zweite Zeile wird etwas kleiner gesetzt.</p>
           <div class="ed-row">
             <div>
               <label class="ed-label" for="occasion">Anlass</label>
@@ -79,14 +126,11 @@
         </div>
 
         <details class="ed-card ed-more" id="uploadBox">
-          <summary>Eigenes Foto oder fertige Karte hochladen <span>optional</span></summary>
-          <p class="ed-hint">Euer Foto erscheint in der Vorlage „Mit eurem Foto“ und als Hintergrund bei „Farbverlauf“. Habt ihr schon eine fertige Karte (z. B. aus Canva), setzt FinalSnap nur den QR-Code darauf.</p>
-          <label class="ed-drop" for="coverUpload"><span aria-hidden="true">↥</span><span><strong>Bild auswählen</strong><small>PNG, JPG oder WEBP · bis 8 MB</small></span></label>
-          <input class="visually-hidden" id="coverUpload" type="file" accept="image/png,image/jpeg,image/webp">
-          <p class="ed-hint" id="uploadFilename" aria-live="polite">Noch kein eigenes Bild ausgewählt.</p>
-          <label class="ed-check"><input id="customArtwork" type="checkbox" disabled> Das Bild ist eine fertige Karte. Nur den QR-Code darüberlegen.</label>
-          <label class="ed-label" for="qrPlacement" id="qrPlacementLabel" hidden>Position des QR-Codes</label>
-          <select id="qrPlacement" hidden><option value="center">Mitte</option><option value="lowerCenter">Unten mittig</option><option value="lowerRight">Unten rechts</option></select>
+          <summary>Eigenes Foto für die Vorlage <span>optional</span></summary>
+          <p class="ed-hint">Euer Foto erscheint in der Vorlage „Mit eurem Foto“ und als Hintergrund bei „Farbverlauf“. Ihr habt schon eine fertige Karte? Dann wählt in Schritt 1 „Eigenes Design hochladen“.</p>
+          <label class="ed-drop" for="coverUpload"><span aria-hidden="true">↥</span><span><strong>Foto auswählen</strong><small>PNG, JPG oder WEBP · bis 8 MB</small></span></label>
+          <input class="visually-hidden js-cover-input" id="coverUpload" type="file" accept="image/png,image/jpeg,image/webp">
+          <div class="ed-file"><p class="ed-hint js-cover-name" id="uploadFilename" aria-live="polite">Noch kein eigenes Foto ausgewählt.</p><button type="button" class="ed-link ed-danger js-cover-remove" hidden>Foto entfernen</button></div>
         </details>
 
         <div class="ed-nav"><button type="button" class="ed-secondary" data-goto="1">← Vorlage</button><button type="button" class="ed-primary" data-goto="3">Weiter: Drucken <span aria-hidden="true">→</span></button></div>
@@ -109,10 +153,10 @@
         <details class="ed-more ed-card">
           <summary>Nur den QR-Code herunterladen</summary>
           <p class="ed-hint">Für eigene Karten oder die Druckerei.</p>
-          <div class="ed-qr-only"><a id="qrOnlyPng" download>PNG</a><a id="qrOnlySvg" download>SVG</a><a id="qrOnlyPdf" download>PDF · 10 cm</a></div>
+          <div class="ed-qr-only"><a id="qrOnlyPng" class="js-qr-png" download>PNG</a><a id="qrOnlySvg" class="js-qr-svg" download>SVG</a><a id="qrOnlyPdf" class="js-qr-pdf" download>PDF · 10 cm</a></div>
         </details>
         <p class="ed-hint">Tipp: In Originalgröße drucken und den Tischaufsteller an der gestrichelten Mittellinie falten. Der QR-Code sollte mindestens 3 × 3 cm groß sein.</p>
-        <div class="ed-nav"><button type="button" class="ed-secondary" data-goto="2">← Texte &amp; Farben</button><button type="button" class="ed-primary" data-goto="4">Weiter: Album freischalten <span aria-hidden="true">→</span></button></div>
+        <div class="ed-nav"><button type="button" class="ed-secondary" id="backFromPrint" data-goto="2">← Texte &amp; Farben</button><button type="button" class="ed-primary" data-goto="4">Weiter: Album freischalten <span aria-hidden="true">→</span></button></div>
       </div>
 
       <!-- Schritt 4: Album freischalten -->
