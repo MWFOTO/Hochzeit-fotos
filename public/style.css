@@ -1915,3 +1915,26 @@ body:not(.landing-body):not(.fs-page) .site-header .brand img { width: auto !imp
 
 /* Fotoaufgaben: Hinweis für Gastgeber (15.12.2026) */
 .owner-tasks{max-width:none;margin:24px 0 0}.owner-tasks .button{display:inline-flex}
+/* Paket C (15.12.2026): Einstellungen mit echtem Schalter, Bereiche ohne Pop-up */
+.event-settings h3, .event-section > h3 { margin-top: 0; }
+.setting-block { display: grid; gap: 10px; justify-items: start; padding: 16px 0; border-top: 1px solid #ffffff14; }
+.setting-block:first-of-type { border-top: 0; padding-top: 4px; }
+.setting-block h4, .event-videos h4 { margin: 0; font-size: 16px; }
+.setting-block p { margin: 0; color: var(--color-muted, #b9bcc4); }
+.setting-switch { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; max-width: 560px; cursor: pointer; }
+.setting-switch span:first-child strong { display: block; }
+.setting-switch span:first-child small { display: block; color: var(--color-muted, #b9bcc4); font-size: 14px; }
+.setting-switch input { position: absolute; right: 0; width: 58px; height: 34px; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.setting-switch__knob { position: relative; flex: none; width: 58px; height: 34px; border-radius: 999px; background: #3a3d45; transition: background .2s; }
+.setting-switch__knob::after { content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.setting-switch input:checked ~ .setting-switch__knob { background: var(--color-accent); }
+.setting-switch input:checked ~ .setting-switch__knob::after { transform: translateX(24px); }
+.setting-switch input:focus-visible ~ .setting-switch__knob { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.setting-switch input:disabled ~ .setting-switch__knob { opacity: .6; }
+.setting-note { margin: 4px 0 0; font-size: 14px; color: var(--color-muted, #b9bcc4); }
+.setting-status { margin: 0; min-height: 20px; font-size: 14px; color: var(--color-muted, #b9bcc4); }
+.event-videos { display: grid; gap: 10px; margin-top: 18px; }
+.photo-manager.is-inline #close-manager { display: none; }
+@media (prefers-reduced-motion: reduce) { .setting-switch__knob, .setting-switch__knob::after { transition: none; } }
+.account-page .event-tabs { scroll-margin-top: 84px; }
+.setting-switch span:first-child small { font-weight: 400; margin-top: 2px; }

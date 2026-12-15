@@ -118,3 +118,9 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Die Checkliste wird zum „Fahrplan“ mit sechs Stationen und der Zeile „Als Nächstes“: Feier anlegen, Karte & QR-Code, Extras, Selbst ausprobieren, Paket buchen, Am Tag & danach (Live-Diashow und Fotos, sobald die Feier begonnen hat).
 - Der Link „Fotoaufgaben auswählen“ in den Pop-ups ist ersetzt durch „Extras für eure Gäste“. Die Aufgabenauswahl führt zurück zu den Extras, wenn man von dort kommt.
 - Tests 56/56 grün (neuer Test für die Extras). Durchlauf im Browser am Desktop und mobil.
+
+### 15.12.2026 · Claude · Branch `claude/paket-c-seiten`
+- Geführter Ablauf, Paket C: Die Reiter einer Feier öffnen kein Pop-up mehr. Übersicht, Fotos, Gästezugang & QR und Einstellungen erscheinen direkt unter den Reitern. Der Bereich steht in der Adresse (`?event=…&bereich=fotos|qr|einstellungen`) und bleibt beim Neuladen erhalten. Die Fotoverwaltung öffnet im Bereich „Fotos“ direkt mit.
+- Einstellungen neu: „Fotos vorher prüfen“ ist ein echter Schalter, dazu „Datum der Feier“ und „Gästelink erneuern“ mit Erklärung. Die Schalter für Gästebuch-Freigabe und Videogrußbox sind entfernt (stehen in den Extras), dort steht jetzt ein Hinweis mit Link.
+- Fotos-Bereich: Galerie, Live-Diashow, Gästebuch lesen, Alle Fotos herunterladen. Die Videogrüße sind ein sichtbarer Abschnitt statt einer zugeklappten Box (`videoCount` neu in `/api/events`). Die doppelten Buttons „Gästebuch ansehen/verwalten“ und „Fotos verwalten“ sind entfernt.
+- Tests 56/56 grün. Durchlauf im Browser am Desktop und mobil.

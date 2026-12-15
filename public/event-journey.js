@@ -327,6 +327,8 @@
     }
   }
 
+  // Einstellung geändert (z. B. Fotos vorher prüfen): Übersicht ohne Neuladen auffrischen
+  document.addEventListener('finalsnap:event-changed', function () { if (mount.rerender) mount.rerender(); });
   document.addEventListener('finalsnap:event-rendered', function (e) {
     try { mount(e.detail); } catch (err) { if (window.console) console.error('event-journey:', err); }
   });
