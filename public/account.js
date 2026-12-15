@@ -214,10 +214,9 @@
         ['Übersicht','Fotos','Gästezugang & QR','Einstellungen'].forEach((label,i)=>button(tabs,label,()=>showPanel(i,true)));
         link(photoActions,'Galerie öffnen',event.guestUrl.replace('?','/gallery?'));
         link(photoActions,'Live-Diashow',event.guestUrl.replace('?','/slideshow?'));
-        link(photoActions,'Fotoaufgaben auswählen',`/event/${encodeURIComponent(event.id)}/fotoaufgaben`);
         link(photoActions,'Gästebuch ansehen',event.guestUrl.replace('?','/guestbook?'));
         link(accessActions,'Gästebuch verwalten',`/event/${encodeURIComponent(event.id)}/guestbook`);
-        link(accessActions,'Fotoaufgaben auswählen',`/event/${encodeURIComponent(event.id)}/fotoaufgaben`);
+        link(accessActions,'Extras für eure Gäste',`/event/${encodeURIComponent(event.id)}/extras`);
         link(photoActions,'Alle Fotos herunterladen',`/api/event/${event.id}/download`);
         button(photoActions,'Fotos verwalten',()=>manage(event)).className='primary';
         button(settingsActions,event.moderation?'Automatische Freigabe aktivieren':'Manuelle Freigabe aktivieren',async()=>{await api(`/api/event/${event.id}`,'PATCH',{moderation:!event.moderation});await load();});

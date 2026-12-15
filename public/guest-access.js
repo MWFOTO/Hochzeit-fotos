@@ -87,6 +87,9 @@
         videoGreetingsLink.hidden=!info.videoGreetings||info.readOnly;
         videoGreetingsLink.href=window.guestUrl(`/event/${encodeURIComponent(eventId)}/video-grussbox`);
       }
+      // Vom Veranstalter ausgeschaltete Extras verschwinden für Gäste
+      const guestbookTile=document.getElementById('guestbook-link');if(guestbookTile&&info.guestbook===false&&!info.canManage)guestbookTile.hidden=true;
+      const gamesTile=document.getElementById('games-link');if(gamesTile&&info.photoTasks===false&&!info.canManage)gamesTile.hidden=true;
       const uploadLink=document.getElementById('upload-link');if(uploadLink)uploadLink.hidden=info.readOnly;
       for(const id of ['upload-trigger','camera-trigger']){const button=document.getElementById(id);if(button)button.hidden=info.readOnly;}
       const hint = document.getElementById('retention-hint');

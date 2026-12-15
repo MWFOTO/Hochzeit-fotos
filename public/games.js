@@ -36,7 +36,7 @@
     setTimeout(() => tasks.children[chosen]?.classList.remove('is-highlighted'), 1400);
   });
   fetch(guestLink(`/api/event/${encodeURIComponent(eventId)}/photo-tasks`))
-    .then(r => r.ok ? r.json() : Promise.reject(new Error()))
+    .then(r => r.ok ? r.json() : Promise.reject(new Error(r.status === 404 ? 'off' : '')))
     .then(data => { ideas = Array.isArray(data.tasks) ? data.tasks : []; render(); })
-    .catch(() => { document.getElementById('game-progress').textContent = 'Die Aufgaben konnten gerade nicht geladen werden. Bitte die Seite neu laden.'; });
+    .catch(error => { document.getElementById('game-progress').textContent = error.message === 'off' ? 'Für diese Feier gibt es keine Fotoaufgaben.' : 'Die Aufgaben konnten gerade nicht geladen werden. Bitte die Seite neu laden.'; });
 })();

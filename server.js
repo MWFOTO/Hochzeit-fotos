@@ -888,6 +888,7 @@ function createApp(options = {}) {
   // Fotoaufgaben: Gäste sehen die Auswahl des Veranstalters, sonst eine feste Standardauswahl je Anlass
   const savedPhotoTasks=e=>{try{const v=JSON.parse(e?.photo_tasks_json||'null');return v&&typeof v==='object'?photoTasks.sanitize(v):null;}catch{return null;}};
   app.get('/api/event/:eventId/photo-tasks',access,(req,res)=>{
+    if(!req.event.photo_tasks_enabled&&!own(req,req.event))return fail(res,404,'Die Fotoaufgaben sind für diese Feier ausgeschaltet.');
     res.json({tasks:photoTasks.resolve(savedPhotoTasks(req.event),publicDesign(req.event).occasion,req.event.id)});
   });
   app.get('/api/event/:eventId/photo-tasks/manage',loginRequired,owner,(req,res)=>{
@@ -902,6 +903,30 @@ function createApp(options = {}) {
     if(!plan.selected.length&&!plan.custom.length)return fail(res,400,'Bitte wählt mindestens eine Aufgabe aus.');
     db.prepare('UPDATE events SET photo_tasks_json=? WHERE id=?').run(JSON.stringify(plan),req.event.id);
     res.json({success:true,selected:plan.selected,custom:plan.custom,tasks:photoTasks.resolve(plan,publicDesign(req.event).occasion,req.event.id)});
+  });
+  // Station „Extras für eure Gäste“: Gästebuch, Fotoaufgaben und Videogrüße an einem Ort
+  const extrasState=e=>{
+    const saved=savedPhotoTasks(e),occasion=publicDesign(e).occasion;
+    const taskCount=saved&&(saved.selected.length||saved.custom.length)?saved.selected.length+saved.custom.length:photoTasks.defaultSelection(occasion,e.id).length;
+    const count=(table)=>db.prepare(`SELECT COUNT(*) count FROM ${table} WHERE event_id=?`).get(e.id).count;
+    return {event:{id:e.id,title:e.title,guestUrl:`/event/${encodeURIComponent(e.id)}?token=${encodeURIComponent(e.guest_token||'')}`},saved:!!e.extras_saved,readOnly:!active(e),
+      guestbook:{enabled:!!e.guestbook_enabled,moderation:!!e.guestbook_moderation,entries:count('guestbook_entries')},
+      photoTasks:{enabled:!!e.photo_tasks_enabled,count:taskCount,custom:!!saved},
+      video:{available:videoAvailable,enabled:videoAvailable&&!!e.video_greetings_enabled,count:videoAvailable?count('video_greetings'):0}};
+  };
+  app.get('/api/event/:eventId/extras',loginRequired,owner,(req,res)=>{
+    if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
+    res.json(extrasState(req.event));
+  });
+  app.patch('/api/event/:eventId/extras',loginRequired,owner,(req,res)=>{
+    if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
+    const updates=[['extras_saved',1]];
+    if(typeof req.body.guestbook==='boolean')updates.push(['guestbook_enabled',req.body.guestbook?1:0]);
+    if(typeof req.body.guestbookModeration==='boolean')updates.push(['guestbook_moderation',req.body.guestbookModeration?1:0]);
+    if(typeof req.body.photoTasks==='boolean')updates.push(['photo_tasks_enabled',req.body.photoTasks?1:0]);
+    if(videoAvailable&&typeof req.body.videoGreetings==='boolean')updates.push(['video_greetings_enabled',req.body.videoGreetings?1:0]);
+    for(const [column,value] of updates)db.prepare(`UPDATE events SET ${column}=? WHERE id=?`).run(value,req.event.id);
+    res.json(extrasState(lookup(req.event.id)));
   });
   // Eigenes Bild bzw. fertige Karte wieder entfernen
   app.delete('/api/event/:eventId/design-cover',loginRequired,owner,wrap(async(req,res)=>{
@@ -1093,9 +1118,10 @@ function createApp(options = {}) {
     const photoCount=canManage
       ? db.prepare('SELECT COUNT(*) count FROM photos WHERE event_id=?').get(req.event.id).count
       : db.prepare('SELECT COUNT(*) count FROM photos WHERE event_id=? AND uploader_token_hash=?').get(req.event.id,req.guestTokenHash).count;
-    res.json({title:req.event.title,eventDate:req.event.event_date,startsAt:startAt(req.event),expiresAt:req.event.event_date?retentionUntil(req.event):req.event.expires_at,retentionUntil:retentionUntil(req.event),readOnly:!active(req.event),moderation:!!req.event.moderation,guestbookModeration:!!req.event.guestbook_moderation,videoGreetings:videoAvailable&&!!req.event.video_greetings_enabled,trial:req.event.status==='trial',preEventTest:req.event.status==='paid'&&startAt(req.event)>Date.now(),testMode:testMode(req.event),photoCount,photoLimit:eventPhotoLimit(req.event,cfg),storageBytes:Number(db.prepare('SELECT COALESCE(SUM(bytes),0) bytes FROM photos WHERE event_id=?').get(req.event.id).bytes),storageLimitBytes:eventStorageLimit(req.event,cfg),pilot:req.event.status==='pilot',canManage,design:publicDesign(req.event)});
+    res.json({title:req.event.title,eventDate:req.event.event_date,startsAt:startAt(req.event),expiresAt:req.event.event_date?retentionUntil(req.event):req.event.expires_at,retentionUntil:retentionUntil(req.event),readOnly:!active(req.event),moderation:!!req.event.moderation,guestbookModeration:!!req.event.guestbook_moderation,videoGreetings:videoAvailable&&!!req.event.video_greetings_enabled,guestbook:!!req.event.guestbook_enabled,photoTasks:!!req.event.photo_tasks_enabled,trial:req.event.status==='trial',preEventTest:req.event.status==='paid'&&startAt(req.event)>Date.now(),testMode:testMode(req.event),photoCount,photoLimit:eventPhotoLimit(req.event,cfg),storageBytes:Number(db.prepare('SELECT COALESCE(SUM(bytes),0) bytes FROM photos WHERE event_id=?').get(req.event.id).bytes),storageLimitBytes:eventStorageLimit(req.event,cfg),pilot:req.event.status==='pilot',canManage,design:publicDesign(req.event)});
   });
   app.get('/api/event/:eventId/guestbook',access,(req,res)=>{
+    if(!req.event.guestbook_enabled&&!own(req,req.event))return fail(res,404,'Das Gästebuch ist für diese Feier ausgeschaltet.');
     const entries=own(req,req.event)
       ? db.prepare('SELECT id,guest_name name,message,approved,created_at createdAt FROM guestbook_entries WHERE event_id=? ORDER BY created_at DESC LIMIT 200').all(req.event.id)
       : db.prepare('SELECT id,guest_name name,message,approved,created_at createdAt FROM guestbook_entries WHERE event_id=? AND approved=1 ORDER BY created_at DESC LIMIT 200').all(req.event.id);
@@ -1103,6 +1129,7 @@ function createApp(options = {}) {
   });
   app.post('/api/event/:eventId/guestbook',guestbookLimit,access,(req,res)=>{
     if(!active(req.event))return fail(res,402,'Das Album ist in der Downloadphase. Neue Gästebucheinträge sind geschlossen.');
+    if(!req.event.guestbook_enabled)return fail(res,404,'Das Gästebuch ist für diese Feier ausgeschaltet.');
     const name=String(req.body.name||'').trim(),message=String(req.body.message||'').trim();
     if(name.length>40||!message||message.length>500)return fail(res,400,'Bitte einen Namen mit höchstens 40 und eine Nachricht mit höchstens 500 Zeichen eingeben.');
     if(db.prepare('SELECT COUNT(*) count FROM guestbook_entries WHERE event_id=?').get(req.event.id).count>=500)return fail(res,429,'Das Gästebuch ist voll. Bitte wende dich an den Veranstalter.');
@@ -1298,6 +1325,10 @@ function createApp(options = {}) {
     ].join('; '));
     res.sendFile(path.join(pub,'design-editor.html'));
   });
+  app.get('/event/:eventId/extras',loginRequired,owner,(req,res)=>{
+    if(!readable(req.event))return res.redirect(`/dashboard?event=${encodeURIComponent(req.event.id)}`);
+    res.sendFile(path.join(pub,'extras.html'));
+  });
   app.get('/event/:eventId/fotoaufgaben',loginRequired,owner,(req,res)=>{
     if(!readable(req.event))return res.redirect(`/dashboard?event=${encodeURIComponent(req.event.id)}`);
     res.sendFile(path.join(pub,'photo-tasks.html'));
@@ -1311,7 +1342,7 @@ function createApp(options = {}) {
     res.sendFile(path.join(pub,'video-grussbox.html'));
   });
   // Only intended public assets; source code and generic HTML routes cannot bypass guards.
-  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','photo-tasks.css','photo-tasks-admin.js','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
+  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','photo-tasks.css','photo-tasks-admin.js','extras.js','extras.css','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
   for(const file of ['hero-handy.webp','gast-filmt-tanz.webp','gaeste-oldtimer.webp','gast-handy-garten.webp','gaeste-gruppe.webp','paar-oldtimer.webp','ringe-haende.webp','gaestefoto-torte.webp','paar-nah.webp','braut-lacht.webp','paar-lacht.webp','paar-bruecke.webp']) app.get(`/landing-img/${file}`,(req,res)=>{res.set('Cache-Control','public, max-age=604800');res.sendFile(path.join(pub,'landing-img',file));});
   for(const file of ['qr-einladung.webp','fotos-sammeln.webp','live-diashow.webp','hochzeit-party.webp','geburtstag.webp','party.webp','why-finalsnap-poster.jpg']) app.get(`/preview-assets/${file}`,(req,res)=>res.sendFile(path.join(pub,'preview-assets',file)));
   for(const file of ['finalsnap-mascot-landscape-poster.jpg','finalsnap-mascot-landscape.mp4','finalsnap-erklaervideo.mp4','finalsnap-erklaervideo-poster.webp']) app.get(`/animations/${file}`,(req,res)=>res.sendFile(path.join(pub,'animations',file)));

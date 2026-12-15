@@ -111,3 +111,10 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Seite der Feier: „Uploads x/y“, „MB belegt“ bei Testfotos und den Kurznamen entfernt. Die Buttons „Design-Editor öffnen“, „Fotos ansehen & verwalten“ und „Gästezugang & QR öffnen“ sind raus, Checkliste und Reiter führen dorthin.
 - Anrede rund um die Feier auf „ihr“ umgestellt.
 - Tests 55/55 grün. Durchlauf als neue Kundin im Browser.
+
+### 15.12.2026 · Claude · Branch `claude/paket-b-extras`
+- Geführter Ablauf, Paket B: Die neue Seite `/event/:id/extras` (`extras.html/.js/.css`) bündelt Gästebuch, Fotoaufgaben und Videogrüße mit echten Schaltern. Jede Änderung wird sofort gespeichert. Die Videogrüße erscheinen nur, wenn `VIDEO_GREETINGS_ENABLED=1` gesetzt ist.
+- Neue Spalten in `events`: `guestbook_enabled` und `photo_tasks_enabled` (Standard 1), `extras_saved` (Standard 0). Neue API: `GET/PATCH /api/event/:id/extras`. Ausgeschaltete Extras liefern Gästen 404 und verschwinden als Kachel im Album. Der Veranstalter sieht sie weiterhin.
+- Die Checkliste wird zum „Fahrplan“ mit sechs Stationen und der Zeile „Als Nächstes“: Feier anlegen, Karte & QR-Code, Extras, Selbst ausprobieren, Paket buchen, Am Tag & danach (Live-Diashow und Fotos, sobald die Feier begonnen hat).
+- Der Link „Fotoaufgaben auswählen“ in den Pop-ups ist ersetzt durch „Extras für eure Gäste“. Die Aufgabenauswahl führt zurück zu den Extras, wenn man von dort kommt.
+- Tests 56/56 grün (neuer Test für die Extras). Durchlauf im Browser am Desktop und mobil.
