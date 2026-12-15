@@ -133,3 +133,4 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Auf Matthias’ Auftrag die Bestellbestätigung für zukünftige Feiern korrigiert. HTML, Klartext und Leistungstext verwenden das gebuchte Kontingent. Originalauflösung, GPS-Entfernung und kleinere Galerieversionen sind erklärt.
 - Testzahlung und Vorabtest getrennt. Checkout-Test ergänzt. Acht lokale Kombinationen von Datum, Zahlungsmodus und Speicherlimit geprüft. Freigabe für Merge und Deploy nach erfolgreichen Tests erteilt.
 - Die Bestellmail enthält zusätzlich die einseitige FinalSnap-Checkliste für Veranstalter mit DJ-Ansage, QR-Tipps und Hinweisen zur Trauung. Der Versandtest vergleicht den Anhang mit der PDF-Datei.
+- Nachtrag auf Matthias’ Wunsch (codex/checkliste-design): PDF mit Original-Logo, violettem Blitz, fliederfarbenem Hintergrund und gelben Akzenten. Alle 56 Tests bestanden.
