@@ -135,10 +135,9 @@
     state.byId = new Map(data.catalog.map(t => [t.id, t]));
     state.selected = state.selected.filter(id => state.byId.has(id));
     $('#eventName').textContent = data.event.title || 'eure Feier';
-    // Wer von den Extras kommt, geht dorthin zurück
-    const fromExtras = /\/extras(?:[?#]|$)/.test(document.referrer.replace(location.origin, ''));
-    $('#backToDashboard').href = fromExtras ? `/event/${encodeURIComponent(data.event.id)}/extras` : `/dashboard?event=${encodeURIComponent(data.event.id)}`;
-    if (fromExtras) $('#backToDashboard').textContent = 'Zurück zu den Extras';
+    // Zurück führt immer zu den Extras – dort sind alle Gäste-Extras gebündelt
+    const extrasUrl = `/event/${encodeURIComponent(data.event.id)}/extras`;
+    $('#backToDashboard').href = extrasUrl; $('#doneButton').href = extrasUrl;
     $('#guestPreview').href = data.event.guestUrl;
     $('#defaultHint').hidden = data.saved;
     buildChips(); newSuggestions(); render();

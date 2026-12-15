@@ -118,17 +118,21 @@
     var path = '/event/' + encodeURIComponent(id);
     // Fahrplan in sechs Stationen (Paket B, 15.12.2026)
     var steps = [
-      { title: 'Feier anlegen', hint: 'Name, Anlass und Datum sind gespeichert.', done: true },
+      { title: 'Feier anlegen', hint: 'Name, Anlass und Datum sind gespeichert.', done: true,
+        again: function () { return btn('Datum ändern', 'fs-btn--ghost fs-btn--small', function () { openTab(card, 3); }); } },
       { title: 'Karte & QR-Code', hint: 'Tischkarte gestalten oder den QR-Code für die Einladung herunterladen.',
         // Erst erledigt, wenn im Design-Editor gespeichert wurde (beim Anlegen werden schon Standardwerte gespeichert)
         done: Number(event.design_saved) === 1 || isShared(id),
         action: function () { return linkBtn('Design öffnen', path + '/design', 'fs-btn--primary fs-btn--small'); },
+        again: function () { return linkBtn('Design ändern', path + '/design', 'fs-btn--ghost fs-btn--small'); },
         extra: function () { return btn('QR-Code ansehen', 'fs-btn--ghost fs-btn--small', function () { openTab(card, 2); }); } },
       { title: 'Extras für eure Gäste', hint: 'Gästebuch, Fotoaufgaben' + (event.videoAvailable ? ' und Videogrüße' : '') + ' ein- oder ausschalten.',
         done: Number(event.extras_saved) === 1,
-        action: function () { return linkBtn('Extras auswählen', path + '/extras', 'fs-btn--primary fs-btn--small'); } },
+        action: function () { return linkBtn('Extras auswählen', path + '/extras', 'fs-btn--primary fs-btn--small'); },
+        again: function () { return linkBtn('Extras ändern', path + '/extras', 'fs-btn--ghost fs-btn--small'); } },
       { title: 'Selbst ausprobieren', hint: 'Ladet ein Testfoto hoch – so seht ihr genau, was eure Gäste erleben.', done: (Number(event.photoCount) || 0) > 0,
-        action: function () { return event.guestUrl ? linkBtn('Als Gast testen', event.guestUrl, 'fs-btn--primary fs-btn--small', { newTab: true }) : null; } },
+        action: function () { return event.guestUrl ? linkBtn('Als Gast testen', event.guestUrl, 'fs-btn--primary fs-btn--small', { newTab: true }) : null; },
+        again: function () { return event.guestUrl ? linkBtn('Nochmal testen', event.guestUrl, 'fs-btn--ghost fs-btn--small', { newTab: true }) : null; } },
       { title: 'Paket buchen', hint: 'Startet am Tag eurer Feier · einmalig pro Veranstaltung.', done: booked, booking: true,
         action: function () {
           var panel = card.querySelector('.booking-panel');
@@ -170,7 +174,11 @@
       var title = el('span', 'fs-step__title', step.title);
       if (step.done) title.append(el('span', 'fs-sr-only', ' (erledigt)'));
       body.append(title, el('span', 'fs-step__hint', step.hint));
-      if ((!step.done || step.always) && step.action) {
+      // Erledigte Stationen bleiben erreichbar: kleiner Button „… ändern“ statt durchgestrichen und weg
+      if (step.done && !step.always && step.again && !event.readOnly) {
+        var againBtn = step.again();
+        if (againBtn) { var againRow = el('div', 'fs-step__again'); againRow.append(againBtn); body.append(againRow); }
+      } else if ((!step.done || step.always) && step.action) {
         var row = el('div');
         row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center';
         var main = step.action();
