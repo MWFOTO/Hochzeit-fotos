@@ -234,6 +234,25 @@ test('Photo tasks: occasion defaults, organizer selection, own tasks and access'
   assert.equal(guestView.length,17);assert.equal(guestView[0].title,'Liegestütze!');assert.equal(guestView[2].id,'c1');
   assert.equal((await request('/api/event/birthday/photo-tasks/manage',{user})).data.saved,true);
 });
+test('Extras station: switches for guestbook, photo tasks and video greetings',async()=>{
+  assert.equal((await request('/event/birthday/extras',{user:other})).status,404);
+  assert.equal((await request('/event/birthday/extras',{user})).status,200);
+  assert.equal((await request('/extras.js')).status,200);assert.equal((await request('/extras.css')).status,200);
+  assert.equal((await request('/api/event/birthday/extras',{user:other})).status,404);
+  assert.equal((await request('/api/event/birthday/extras',{method:'PATCH',user:other,body:{guestbook:false}})).status,404);
+  const before=(await request('/api/event/birthday/extras',{user})).data;
+  assert.equal(before.saved,false);assert.equal(before.guestbook.enabled,true);assert.equal(before.photoTasks.enabled,true);assert.ok(before.photoTasks.count>0);
+  const off=await request('/api/event/birthday/extras',{method:'PATCH',user,body:{guestbook:false,photoTasks:false,guestbookModeration:false,videoGreetings:true}});
+  assert.equal(off.status,200);assert.equal(off.data.saved,true);assert.equal(off.data.guestbook.enabled,false);assert.equal(off.data.guestbook.moderation,false);assert.equal(off.data.photoTasks.enabled,false);
+  const info=(await request(`/api/event/birthday/info?token=${token}`,{guest:guestA})).data;assert.equal(info.guestbook,false);assert.equal(info.photoTasks,false);
+  assert.equal((await request(`/api/event/birthday/photo-tasks?token=${token}`,{guest:guestA})).status,404);
+  assert.equal((await request(`/api/event/birthday/guestbook?token=${token}`,{guest:guestA})).status,404);
+  // POST-Sperre nicht hier prüfen: das Gästebuch-Limit (5 pro 15 Min.) braucht der folgende Test
+  assert.equal((await request('/api/event/birthday/photo-tasks',{user})).status,200);
+  const events=(await request('/api/events',{user})).data.events;assert.equal(events.find(e=>e.id==='birthday').extras_saved,1);
+  const on=await request('/api/event/birthday/extras',{method:'PATCH',user,body:{guestbook:true,photoTasks:true,guestbookModeration:true}});
+  assert.equal(on.data.guestbook.enabled,true);assert.equal(on.data.photoTasks.enabled,true);assert.equal(on.data.guestbook.moderation,true);
+});
 test('Guestbook moderation, shared approved notes, ownership and feature pages',async()=>{
   assert.equal((await request(`/event/birthday/games?token=${token}`,{guest:guestA})).status,200);
   assert.equal((await request(`/event/birthday/guestbook?token=${token}`,{guest:guestA})).status,200);

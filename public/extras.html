@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c1e23">
+  <title>FinalSnap · Extras für eure Gäste</title>
+  <link rel="stylesheet" href="/design-editor.css">
+  <link rel="stylesheet" href="/extras.css">
+</head>
+<body>
+  <header class="ed-top">
+    <a class="ed-brand" href="/dashboard" aria-label="Zur Übersicht"><img src="/finalsnap-logo.webp" alt="FinalSnap" width="68" height="40"></a>
+    <div class="ed-event"><span>Extras für</span><strong id="eventName">eure Feier</strong></div>
+    <a class="ed-back" id="backTop" href="/dashboard">Zur Feier</a>
+  </header>
+
+  <main class="ex-main">
+    <h1>Extras für eure Gäste</h1>
+    <p class="ed-lead">Was soll es neben dem Fotoalbum noch geben? Alles, was eingeschaltet ist, finden eure Gäste direkt im Album.</p>
+
+    <section class="ed-card ex-card" id="guestbookCard" aria-labelledby="guestbookTitle">
+      <div class="ex-head">
+        <div><h2 id="guestbookTitle">Gästebuch</h2><p class="ed-hint">Eure Gäste schreiben euch ein paar Zeilen.</p></div>
+        <label class="ex-switch"><input type="checkbox" id="guestbookOn"><span aria-hidden="true"></span><b class="fs-sr">Gästebuch anbieten</b></label>
+      </div>
+      <div class="ex-body" id="guestbookBody">
+        <label class="ex-row"><span><strong>Einträge vorher prüfen</strong><small>Neue Einträge erscheinen erst, wenn ihr sie freigegeben habt.</small></span><span class="ex-switch ex-switch--small"><input type="checkbox" id="guestbookModeration"><span aria-hidden="true"></span></span></label>
+        <p class="ex-meta" id="guestbookMeta"></p>
+      </div>
+    </section>
+
+    <section class="ed-card ex-card" id="tasksCard" aria-labelledby="tasksTitle">
+      <div class="ex-head">
+        <div><h2 id="tasksTitle">Fotoaufgaben</h2><p class="ed-hint">Kleine Ideen für Fotos, die sonst niemand macht.</p></div>
+        <label class="ex-switch"><input type="checkbox" id="tasksOn"><span aria-hidden="true"></span><b class="fs-sr">Fotoaufgaben anbieten</b></label>
+      </div>
+      <div class="ex-body" id="tasksBody">
+        <p class="ex-meta" id="tasksMeta"></p>
+        <a class="ed-ghost" id="tasksEdit" href="#">Aufgaben anpassen</a>
+      </div>
+    </section>
+
+    <section class="ed-card ex-card" id="videoCard" aria-labelledby="videoTitle" hidden>
+      <div class="ex-head">
+        <div><h2 id="videoTitle">Videogrüße</h2><p class="ed-hint">Eure Gäste nehmen eine kurze Videobotschaft für euch auf.</p></div>
+        <label class="ex-switch"><input type="checkbox" id="videoOn"><span aria-hidden="true"></span><b class="fs-sr">Videogrüße anbieten</b></label>
+      </div>
+      <div class="ex-body" id="videoBody"><p class="ex-meta" id="videoMeta"></p></div>
+    </section>
+
+    <p class="ed-status" id="saveStatus" role="status" aria-live="polite"></p>
+    <div class="ex-actions">
+      <a class="ed-primary" id="done" href="/dashboard">Fertig – zurück zur Feier</a>
+      <a class="ed-ghost" id="guestPreview" target="_blank" rel="noopener" href="#">So sehen es eure Gäste ↗</a>
+    </div>
+  </main>
+  <script src="/extras.js"></script>
+</body>
+</html>

@@ -560,3 +560,6 @@ details.fs-wizard-panel[open] .fs-wizard-summary__icon { background: transparent
 @media (min-width: 720px) { .fs-gallery__fab { display: none !important; } }
 .fs-gallery-page .fs-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 @media (min-width: 720px) { .fs-gallery-page .fs-footer { padding-bottom: calc(20px + env(safe-area-inset-bottom)); } }
+/* Fahrplan: „Als Nächstes“ (Paket B) */
+.fs-checklist__next { margin: 10px 0 0; font-size: 15px; color: var(--fs-muted, #b9bcc4); }
+.fs-checklist__next strong { color: var(--fs-brand); }

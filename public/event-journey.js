@@ -114,33 +114,42 @@
   function checklist(event, card, design, rerender) {
     var id = event.id;
     var booked = event.status === 'paid' || event.status === 'pilot';
+    var started = (Number(event.startsAt) || 0) <= Date.now();
+    var path = '/event/' + encodeURIComponent(id);
+    // Fahrplan in sechs Stationen (Paket B, 15.12.2026)
     var steps = [
-      { title: 'Feier angelegt', hint: 'Name und Datum sind gespeichert.', done: true },
-      { title: 'Album gestalten', hint: 'Farbe, Schrift und Titelbild für eure Gäste wählen.', // Erst erledigt, wenn im Design-Editor gespeichert wurde (beim Anlegen werden schon Standardwerte gespeichert)
-        done: Number(event.design_saved) === 1,
-        action: function () { return linkBtn('Design öffnen', '/event/' + encodeURIComponent(id) + '/design', 'fs-btn--primary fs-btn--small'); } },
+      { title: 'Feier anlegen', hint: 'Name, Anlass und Datum sind gespeichert.', done: true },
+      { title: 'Karte & QR-Code', hint: 'Tischkarte gestalten oder den QR-Code für die Einladung herunterladen.',
+        // Erst erledigt, wenn im Design-Editor gespeichert wurde (beim Anlegen werden schon Standardwerte gespeichert)
+        done: Number(event.design_saved) === 1 || isShared(id),
+        action: function () { return linkBtn('Design öffnen', path + '/design', 'fs-btn--primary fs-btn--small'); },
+        extra: function () { return btn('QR-Code ansehen', 'fs-btn--ghost fs-btn--small', function () { openTab(card, 2); }); } },
+      { title: 'Extras für eure Gäste', hint: 'Gästebuch, Fotoaufgaben' + (event.videoAvailable ? ' und Videogrüße' : '') + ' ein- oder ausschalten.',
+        done: Number(event.extras_saved) === 1,
+        action: function () { return linkBtn('Extras auswählen', path + '/extras', 'fs-btn--primary fs-btn--small'); } },
       { title: 'Selbst ausprobieren', hint: 'Ladet ein Testfoto hoch – so seht ihr genau, was eure Gäste erleben.', done: (Number(event.photoCount) || 0) > 0,
         action: function () { return event.guestUrl ? linkBtn('Als Gast testen', event.guestUrl, 'fs-btn--primary fs-btn--small', { newTab: true }) : null; } },
-      { title: 'QR-Code teilen', hint: 'Als Tischkarte drucken oder den Link in die Einladung kopieren.', done: isShared(id),
-        action: function () { return btn('QR-Code ansehen', 'fs-btn--primary fs-btn--small', function () { openTab(card, 2); }); },
-        extra: function () { return btn('Schon erledigt', 'fs-btn--ghost fs-btn--small', function () { markShared(id); rerender(); }); } },
-      { title: 'Paket buchen', hint: 'Startet am Tag eurer Feier · einmalig pro Veranstaltung.', done: booked,
+      { title: 'Paket buchen', hint: 'Startet am Tag eurer Feier · einmalig pro Veranstaltung.', done: booked, booking: true,
         action: function () {
           var panel = card.querySelector('.booking-panel');
           return panel ? btn('Paket ansehen', 'fs-btn--primary fs-btn--small', function () {
             if (panel.tagName === 'DETAILS') panel.open = true;
             panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }) : null;
-        } }
+        } },
+      { title: 'Am Tag & danach', hint: started ? 'Live-Diashow zeigen, Fotos ansehen und alles herunterladen.' : 'Ab dem Tag eurer Feier: Live-Diashow, Fotos ansehen und alles herunterladen.',
+        done: !!event.readOnly, always: started,
+        action: function () { return started ? linkBtn('Live-Diashow', path + '/slideshow', 'fs-btn--primary fs-btn--small', { newTab: true }) : null; },
+        extra: function () { return started ? btn('Fotos ansehen', 'fs-btn--ghost fs-btn--small', function () { openTab(card, 1); }) : null; } }
     ];
-    if (event.readOnly) steps = steps.slice(0, 3);
+    if (event.readOnly) steps = steps.filter(function (s) { return !s.booking; });
 
     var doneCount = steps.filter(function (s) { return s.done; }).length;
     var nextIndex = steps.findIndex(function (s) { return !s.done; });
 
     var wrap = el('div', 'fs-card fs-checklist');
     var head = el('div', 'fs-checklist__head');
-    head.append(txt('h3', doneCount === steps.length ? 'Alles bereit für eure Feier!' : 'Bereit für eure Feier'),
+    head.append(txt('h3', doneCount === steps.length ? 'Alles erledigt!' : 'Euer Fahrplan'),
       el('span', 'fs-checklist__count', doneCount + ' von ' + steps.length + ' erledigt'));
     var meter = el('div', 'fs-meter');
     meter.setAttribute('role', 'progressbar');
@@ -161,18 +170,25 @@
       var title = el('span', 'fs-step__title', step.title);
       if (step.done) title.append(el('span', 'fs-sr-only', ' (erledigt)'));
       body.append(title, el('span', 'fs-step__hint', step.hint));
-      if (!step.done && step.action) {
+      if ((!step.done || step.always) && step.action) {
         var row = el('div');
         row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center';
         var main = step.action();
         if (main) row.append(main);
-        if (step.extra) row.append(step.extra());
+        var second = step.extra && step.extra();
+        if (second) row.append(second);
         if (row.childNodes.length) body.append(row);
       }
       li.append(mark, body);
       list.append(li);
     });
-    wrap.append(head, meter, list);
+    wrap.append(head, meter);
+    if (nextIndex > -1) {
+      var nextLine = el('p', 'fs-checklist__next');
+      nextLine.append(txt('strong', 'Als Nächstes: '), document.createTextNode(steps[nextIndex].title));
+      wrap.append(nextLine);
+    }
+    wrap.append(list);
     return wrap;
   }
 
