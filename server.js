@@ -21,6 +21,7 @@ const { createPaymentReceipt } = require('./payment-receipt');
 const { createUploadCapacity, GiB, MiB, MIN_UPLOAD_FREE_BYTES, uploadDiskWarningThreshold } = require('./upload-capacity');
 const { createEventUploadQueues } = require('./upload-queues');
 const { preparePhoto, originalKey } = require('./photo-processing');
+const photoTasks = require('./photo-tasks');
 const { createPartnerProgram } = require('./partners');
 const CARD_TEXT_LIMITS = { kicker:40, invite:120, backKicker:40, backInvite:120 };
 const scrypt = promisify(crypto.scrypt);
@@ -884,6 +885,24 @@ function createApp(options = {}) {
       fs.rmSync(processed,{force:true});
     }
   }));
+  // Fotoaufgaben: Gäste sehen die Auswahl des Veranstalters, sonst eine feste Standardauswahl je Anlass
+  const savedPhotoTasks=e=>{try{const v=JSON.parse(e?.photo_tasks_json||'null');return v&&typeof v==='object'?photoTasks.sanitize(v):null;}catch{return null;}};
+  app.get('/api/event/:eventId/photo-tasks',access,(req,res)=>{
+    res.json({tasks:photoTasks.resolve(savedPhotoTasks(req.event),publicDesign(req.event).occasion,req.event.id)});
+  });
+  app.get('/api/event/:eventId/photo-tasks/manage',loginRequired,owner,(req,res)=>{
+    if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
+    const occasion=publicDesign(req.event).occasion,saved=savedPhotoTasks(req.event);
+    const plan=saved&&(saved.selected.length||saved.custom.length)?saved:{selected:photoTasks.defaultSelection(occasion,req.event.id),custom:[]};
+    res.json({event:{id:req.event.id,title:req.event.title,guestUrl:`/event/${encodeURIComponent(req.event.id)}/games?token=${encodeURIComponent(req.event.guest_token||'')}`},occasion,saved:!!saved,limits:photoTasks.LIMITS,pool:photoTasks.poolFor(occasion),selected:plan.selected,custom:plan.custom});
+  });
+  app.put('/api/event/:eventId/photo-tasks',loginRequired,owner,(req,res)=>{
+    if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
+    const plan=photoTasks.sanitize(req.body);
+    if(!plan.selected.length&&!plan.custom.length)return fail(res,400,'Bitte wählt mindestens eine Aufgabe aus.');
+    db.prepare('UPDATE events SET photo_tasks_json=? WHERE id=?').run(JSON.stringify(plan),req.event.id);
+    res.json({success:true,selected:plan.selected,custom:plan.custom,tasks:photoTasks.resolve(plan,publicDesign(req.event).occasion,req.event.id)});
+  });
   // Eigenes Bild bzw. fertige Karte wieder entfernen
   app.delete('/api/event/:eventId/design-cover',loginRequired,owner,wrap(async(req,res)=>{
     if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
@@ -1279,6 +1298,10 @@ function createApp(options = {}) {
     ].join('; '));
     res.sendFile(path.join(pub,'design-editor.html'));
   });
+  app.get('/event/:eventId/fotoaufgaben',loginRequired,owner,(req,res)=>{
+    if(!readable(req.event))return res.redirect(`/dashboard?event=${encodeURIComponent(req.event.id)}`);
+    res.sendFile(path.join(pub,'photo-tasks.html'));
+  });
   for(const [suffix,file] of [['','upload.html'],['/upload','upload.html'],['/gallery','gallery.html'],['/slideshow','slideshow.html'],['/games','games.html'],['/guestbook','guestbook.html']]) app.get(`/event/:eventId${suffix}`,access,(req,res)=>res.sendFile(path.join(pub,file)));
   app.get('/event/:eventId/video-grussbox',access,(req,res)=>{
     if(!videoAvailable||!req.event.video_greetings_enabled||!active(req.event))return fail(res,404,'Die Videogrußbox ist für diese Feier geschlossen.');
@@ -1288,7 +1311,7 @@ function createApp(options = {}) {
     res.sendFile(path.join(pub,'video-grussbox.html'));
   });
   // Only intended public assets; source code and generic HTML routes cannot bypass guards.
-  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
+  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','photo-tasks.css','photo-tasks-admin.js','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
   for(const file of ['hero-handy.webp','gast-filmt-tanz.webp','gaeste-oldtimer.webp','gast-handy-garten.webp','gaeste-gruppe.webp','paar-oldtimer.webp','ringe-haende.webp','gaestefoto-torte.webp','paar-nah.webp','braut-lacht.webp','paar-lacht.webp','paar-bruecke.webp']) app.get(`/landing-img/${file}`,(req,res)=>{res.set('Cache-Control','public, max-age=604800');res.sendFile(path.join(pub,'landing-img',file));});
   for(const file of ['qr-einladung.webp','fotos-sammeln.webp','live-diashow.webp','hochzeit-party.webp','geburtstag.webp','party.webp','why-finalsnap-poster.jpg']) app.get(`/preview-assets/${file}`,(req,res)=>res.sendFile(path.join(pub,'preview-assets',file)));
   for(const file of ['finalsnap-mascot-landscape-poster.jpg','finalsnap-mascot-landscape.mp4','finalsnap-erklaervideo.mp4','finalsnap-erklaervideo-poster.webp']) app.get(`/animations/${file}`,(req,res)=>res.sendFile(path.join(pub,'animations',file)));

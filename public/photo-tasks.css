@@ -1,0 +1,23 @@
+/* FinalSnap Fotoaufgaben auswählen (Paket 2, 15.12.2026). Baut auf design-editor.css auf. */
+.pt-main { max-width: 860px; margin: 0 auto; padding: 8px 24px 60px; }
+.pt-main h1 { margin: 6px 0 6px; font-size: clamp(26px, 3vw, 34px); line-height: 1.15; letter-spacing: -.02em; }
+.pt-count { color: var(--muted); font-weight: 600; }
+.pt-list { list-style: none; margin: 12px 0 8px; padding: 0; display: grid; gap: 8px; }
+.pt-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #1b1d22; }
+.pt-item > div { flex: 1; min-width: 0; }
+.pt-item strong { display: block; }
+.pt-item span { display: block; color: var(--muted); font-size: 14px; }
+.pt-tag { display: inline-block !important; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #49d5e81f; color: var(--accent) !important; font-size: 12px !important; font-weight: 600; vertical-align: 2px; }
+.pt-tag--own { background: #f2c94c24; color: #f2c94c !important; }
+.pt-item button { flex: none; min-height: 40px; padding: 8px 14px; border-radius: 11px; font-weight: 700; cursor: pointer; }
+.pt-add { border: 1px solid #49d5e866; background: #49d5e814; color: var(--accent); }
+.pt-remove { border: 1px solid #ffffff2e; background: transparent; color: var(--muted); }
+.pt-remove:hover { color: #ff9b9b; border-color: #ff9b9b66; }
+.pt-item.is-new { animation: pt-flash 1.2s ease; }
+@keyframes pt-flash { from { border-color: var(--accent); background: #49d5e81f; } }
+.pt-empty { color: var(--muted); font-size: 14px; padding: 6px 2px; }
+.pt-optional { color: var(--muted); font-weight: 500; font-size: 13px; }
+.pt-form-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+#showAll { margin-top: 4px; }
+@media (max-width: 640px) { .pt-main { padding: 4px 14px 40px; } .pt-item { gap: 10px; padding: 11px 12px; } .pt-item button { min-height: 38px; padding: 6px 10px; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .pt-item.is-new { animation: none; } }

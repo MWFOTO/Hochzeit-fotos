@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c1e23">
+  <title>FinalSnap · Fotoaufgaben auswählen</title>
+  <link rel="stylesheet" href="/design-editor.css">
+  <link rel="stylesheet" href="/photo-tasks.css">
+</head>
+<body>
+  <header class="ed-top">
+    <a class="ed-brand" href="/dashboard" aria-label="Zur Übersicht"><img src="/finalsnap-logo.webp" alt="FinalSnap" width="68" height="40"></a>
+    <div class="ed-event"><span>Fotoaufgaben für</span><strong id="eventName">eure Feier</strong></div>
+    <a class="ed-back" id="backToDashboard" href="/dashboard">Zur Übersicht</a>
+  </header>
+
+  <main class="pt-main">
+    <h1>Fotoaufgaben für eure Gäste</h1>
+    <p class="ed-lead">Eure Gäste finden die Aufgaben im Album unter „Fotoaufgaben“. Sucht euch passende Vorschläge aus, mischt neu oder schreibt eigene Aufgaben. Alles wird automatisch gespeichert.</p>
+
+    <section class="ed-card" aria-labelledby="selectedTitle">
+      <div class="ed-card-head"><h2 id="selectedTitle">Eure Auswahl <span class="pt-count" id="selectedCount"></span></h2><a class="ed-ghost" id="guestPreview" target="_blank" rel="noopener">So sehen es eure Gäste ↗</a></div>
+      <p class="ed-hint" id="defaultHint" hidden>Das ist unsere Standardauswahl für euren Anlass. Eure Gäste sehen sie schon jetzt. Ändert sie, wie ihr möchtet.</p>
+      <ol class="pt-list" id="selectedList"></ol>
+      <p class="ed-status" id="saveStatus" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="ed-card" aria-labelledby="suggestTitle">
+      <div class="ed-card-head"><h2 id="suggestTitle">Vorschläge</h2><button type="button" class="ed-ghost" id="shuffle">🔀 Neue Vorschläge</button></div>
+      <p class="ed-hint">Passend zu eurem Anlass – und ein paar, die zu jeder Feier passen. Tippt auf „Hinzufügen“.</p>
+      <ul class="pt-list" id="suggestList"></ul>
+      <button type="button" class="ed-link" id="showAll"></button>
+      <ul class="pt-list" id="allList" hidden></ul>
+    </section>
+
+    <section class="ed-card" aria-labelledby="ownTitle">
+      <h2 id="ownTitle">Eigene Aufgabe</h2>
+      <form id="ownForm">
+        <label class="ed-label" for="ownTaskTitle">Aufgabe</label>
+        <input id="ownTaskTitle" maxlength="60" autocomplete="off" required placeholder="z. B. Foto mit Onkel Klaus beim Tanzen">
+        <label class="ed-label" for="ownTaskText">Kurze Erklärung <span class="pt-optional">optional</span></label>
+        <input id="ownTaskText" maxlength="160" autocomplete="off" placeholder="z. B. Er tanzt nur einmal im Jahr – nicht verpassen!">
+        <div class="pt-form-actions"><button type="submit" class="ed-primary">＋ Aufgabe hinzufügen</button><span class="ed-hint" id="ownStatus" role="status" aria-live="polite"></span></div>
+      </form>
+    </section>
+  </main>
+  <script src="/photo-tasks-admin.js"></script>
+</body>
+</html>

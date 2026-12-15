@@ -210,6 +210,30 @@ test('Content validation, guest upload, moderation, protected files, QR, quota a
   assert.equal(fs.existsSync(path.join(tmp,'uploads','birthday','original',`${photo.id}.jpg`)),false);
   assert.equal(fs.existsSync(path.join(tmp,'uploads','birthday','thumb',`${photo.id}.jpg`)),false);
 });
+test('Photo tasks: occasion defaults, organizer selection, own tasks and access',async()=>{
+  const pool=require('../photo-tasks');
+  assert.ok(pool.TASKS.length>=100);assert.equal(new Set(pool.TASKS.map(t=>t.id)).size,pool.TASKS.length);
+  for(const occasion of pool.OCCASIONS)assert.ok(pool.poolFor(occasion).length>=30,occasion);
+  const first=await request(`/api/event/birthday/photo-tasks?token=${token}`,{guest:guestA});assert.equal(first.status,200);assert.equal(first.data.tasks.length,12);
+  assert.ok(first.data.tasks.some(t=>t.id.startsWith('b')));assert.ok(!first.data.tasks.some(t=>t.id.startsWith('w')));
+  assert.deepEqual((await request(`/api/event/birthday/photo-tasks?token=${token}`,{guest:guestA})).data.tasks,first.data.tasks);
+  assert.equal((await request('/api/event/birthday/photo-tasks')).status,403);
+  assert.equal((await request('/api/event/birthday/photo-tasks/manage',{user:other})).status,404);
+  assert.equal((await request('/api/event/birthday/photo-tasks',{method:'PUT',user:other,body:{selected:['a01']}})).status,404);
+  assert.equal((await request('/event/birthday/fotoaufgaben',{user:other})).status,404);
+  assert.equal((await request('/event/birthday/fotoaufgaben',{user})).status,200);
+  assert.equal((await request('/photo-tasks-admin.js')).status,200);assert.equal((await request('/photo-tasks.css')).status,200);
+  const manage=(await request('/api/event/birthday/photo-tasks/manage',{user})).data;
+  assert.equal(manage.occasion,'birthday');assert.equal(manage.saved,false);assert.deepEqual(manage.selected,first.data.tasks.map(t=>t.id));
+  assert.ok(manage.pool.some(t=>t.id==='b01'&&t.specific));assert.ok(!manage.pool.some(t=>t.id==='w01'));
+  assert.equal((await request('/api/event/birthday/photo-tasks',{method:'PUT',user,body:{selected:[],custom:[{title:'   '}]}})).status,400);
+  const custom=Array.from({length:20},(_,i)=>({title:`Aufgabe ${i} `+'x'.repeat(80),text:'Erklärung\nmit Umbruch'}));
+  const saved=await request('/api/event/birthday/photo-tasks',{method:'PUT',user,body:{selected:['b01','b01','zz99',42,'a05'],custom}});assert.equal(saved.status,200);
+  assert.deepEqual(saved.data.selected,['b01','a05']);assert.equal(saved.data.custom.length,15);assert.equal(saved.data.custom[0].title.length,60);assert.equal(saved.data.custom[0].text,'Erklärung mit Umbruch');
+  const guestView=(await request(`/api/event/birthday/photo-tasks?token=${token}`,{guest:guestA})).data.tasks;
+  assert.equal(guestView.length,17);assert.equal(guestView[0].title,'Liegestütze!');assert.equal(guestView[2].id,'c1');
+  assert.equal((await request('/api/event/birthday/photo-tasks/manage',{user})).data.saved,true);
+});
 test('Guestbook moderation, shared approved notes, ownership and feature pages',async()=>{
   assert.equal((await request(`/event/birthday/games?token=${token}`,{guest:guestA})).status,200);
   assert.equal((await request(`/event/birthday/guestbook?token=${token}`,{guest:guestA})).status,200);

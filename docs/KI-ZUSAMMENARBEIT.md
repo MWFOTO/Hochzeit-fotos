@@ -94,3 +94,12 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Die Checkbox `#customArtwork` wurde entfernt. Stattdessen gibt es Radio-Buttons `designMode`. Die IDs `#qrOnlyPng/Svg/Pdf` bleiben.
 - Tests: 54/54 grün, dazu neue Tests für mehrzeiligen Titel, `qrPosition: 'none'` und das Löschen des Bilds. Lokal im Browser geprüft (Desktop und Handy).
 - Offen: die Fotoaufgaben (Paket 2) und die Dienstleister-Liste als Option nur für Premium (später).
+
+### 15.12.2026 · Claude · Branch `claude/fotoaufgaben`
+- Fotoaufgaben (Paket 2): Pool mit 111 Aufgaben nach Anlass in `photo-tasks.js` (Server-Modul). **Die IDs sind dauerhaft und dürfen nicht geändert werden.** Ohne Auswahl sehen Gäste 12 feste, passende Aufgaben je Event (6 zum Anlass, 6 allgemeine, gleicher Seed = Event-ID).
+- Neue Spalte `events.photo_tasks_json` mit `{selected:[ids], custom:[{title,text}]}`. APIs: `GET /api/event/:id/photo-tasks` (Gäste), `GET …/photo-tasks/manage` und `PUT …/photo-tasks` (Veranstalter).
+- Neue Seite für Veranstalter `/event/:id/fotoaufgaben` (`photo-tasks.html`, `photo-tasks-admin.js`, `photo-tasks.css`) mit 15 Vorschlägen, „Neue Vorschläge“, allen Aufgaben, eigenen Aufgaben und automatischem Speichern. Im Dashboard verlinkt unter „Gästezugang & QR“.
+- `games.js` lädt die Aufgaben vom Server. Die Häkchen werden jetzt pro Aufgaben-ID gespeichert (neuer localStorage-Schlüssel). Alte Häkchen gehen einmalig verloren.
+- Fehler behoben: Auf den Seiten Fotoaufgaben und Gästebuch hat `guest-access.js` die Überschrift und den Einleitungstext überschrieben. Das ist jetzt mit `data-keep-text` geschützt.
+- Startseite: „über 100 Fotoaufgaben zur Auswahl“ statt „12 Fotoaufgaben“.
+- Tests: 55/55 grün. Lokal im Browser geprüft (Desktop und Handy).

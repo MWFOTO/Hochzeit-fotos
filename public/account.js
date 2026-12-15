@@ -214,6 +214,7 @@
         link(photoActions,'Fotoaufgaben',event.guestUrl.replace('?','/games?'));
         link(photoActions,'Gästebuch ansehen',event.guestUrl.replace('?','/guestbook?'));
         link(accessActions,'Gästebuch verwalten',`/event/${encodeURIComponent(event.id)}/guestbook`);
+        link(accessActions,'Fotoaufgaben auswählen',`/event/${encodeURIComponent(event.id)}/fotoaufgaben`);
         link(photoActions,'Alle Fotos herunterladen',`/api/event/${event.id}/download`);
         button(photoActions,'Fotos verwalten',()=>manage(event)).className='primary';
         button(settingsActions,event.moderation?'Automatische Freigabe aktivieren':'Manuelle Freigabe aktivieren',async()=>{await api(`/api/event/${event.id}`,'PATCH',{moderation:!event.moderation});await load();});
