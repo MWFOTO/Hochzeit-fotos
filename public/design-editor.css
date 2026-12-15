@@ -150,3 +150,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
   /* Schritt 1 zeigt die Vorlagen schon als Vorschau */
   body[data-step="1"] .ed-preview { display: none; }
 }
+
+/* Zwei Wege in Schritt 1: Vorlage oder eigenes Design (Paket 1, 15.12.2026) */
+.ed-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 20px; }
+.ed-mode-card { position: relative; display: grid; gap: 2px; padding: 16px 18px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--panel); cursor: pointer; }
+.ed-mode-card input { position: absolute; opacity: 0; }
+.ed-mode-card strong { font-size: 16px; }
+.ed-mode-card small { color: var(--muted); font-size: 14px; }
+.ed-mode-card:has(input:checked) { border-color: var(--accent); background: var(--panel-2); box-shadow: 0 0 0 1px var(--accent) inset; }
+.ed-mode-card:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ed-own-step h2, .ed-own-step > summary { display: flex; align-items: center; gap: 10px; }
+.ed-own-step h2 b, .ed-own-step > summary b { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 14px; }
+.ed-own-step.ed-more > summary { font-size: 17px; }
+.ed-card.ed-more { padding-top: 14px; }
+.ed-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ed-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ed-danger { color: #ff9b9b; }
+.ed-prompt-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.ed-card textarea#promptText { min-height: 160px; font-size: 14px; line-height: 1.5; color: #dfe1e6; }
+body.is-own .ed-step[data-goto="2"] { display: none; }
+@media (max-width: 640px) { .ed-mode, .ed-two { grid-template-columns: 1fr; } }

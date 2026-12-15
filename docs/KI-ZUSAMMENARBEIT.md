@@ -85,3 +85,12 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
   Verwaltung `/ops/partners` (Freigabe, Premium, Code, Löschen, Provisionsübersicht).
 - Empfehlungs-Codes: 5 € Rabatt im Checkout, 10 € Provision je bezahlter Buchung; Code per `?ref=` oder im Dashboard.
 - Dashboard: optionale PLZ der Location, „Dienstleister in eurer Nähe“. Datenschutz ergänzt. Doku: `docs/PARTNER-PROGRAMM.md`.
+
+### 15.12.2026 · Claude · Branch `claude/editor-paket1`
+- Design-Editor, Schritt 1: Zwei Wege, „Vorlage gestalten“ oder „Eigenes Design hochladen“. Für das eigene Design: QR-Code herunterladen, eine Prompt-Vorlage für KI-Bildprogramme zum Kopieren (läuft nur im Browser, FinalSnap überträgt nichts), Design hochladen, die Position des QR-Codes wählen oder angeben „QR ist schon im Design“ (`qrPosition: 'none'`). Schritt 2 wird dabei übersprungen.
+- Titel mit Zeilenumbruch (bis zu 3 Zeilen, Server normalisiert, maximal 100 Zeichen). Ab der zweiten Zeile setzt die Vorlage kleiner. Gästeseiten zeigen den Umbruch (`white-space: pre-line`).
+- Neu: `DELETE /api/event/:id/design-cover` zum Entfernen des eigenen Bilds bzw. Designs. Buttons „Foto entfernen“ und „Design entfernen“.
+- Fehler behoben: Beim Tischaufsteller stand das eigene Design auf der Rückseite nach dem Falten auf dem Kopf.
+- Die Checkbox `#customArtwork` wurde entfernt. Stattdessen gibt es Radio-Buttons `designMode`. Die IDs `#qrOnlyPng/Svg/Pdf` bleiben.
+- Tests: 54/54 grün, dazu neue Tests für mehrzeiligen Titel, `qrPosition: 'none'` und das Löschen des Bilds. Lokal im Browser geprüft (Desktop und Handy).
+- Offen: die Fotoaufgaben (Paket 2) und die Dienstleister-Liste als Option nur für Premium (später).
