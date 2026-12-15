@@ -103,3 +103,11 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Fehler behoben: Auf den Seiten Fotoaufgaben und Gästebuch hat `guest-access.js` die Überschrift und den Einleitungstext überschrieben. Das ist jetzt mit `data-keep-text` geschützt.
 - Startseite: „über 100 Fotoaufgaben zur Auswahl“ statt „12 Fotoaufgaben“.
 - Tests: 55/55 grün. Lokal im Browser geprüft (Desktop und Handy).
+
+### 15.12.2026 · Claude · Branch `claude/paket-a-aufraeumen`
+- Geführter Ablauf, Paket A (siehe `Gefuehrter-Ablauf-Vorschlag.md` im Arbeitsordner): Die Seite zur E-Mail-Bestätigung ist neu. Ohne Token heißt es „Schau in dein Postfach“ mit der Adresse und „Neue E-Mail senden“. Mit Token bestätigt ein Klick, danach geht es automatisch weiter zum Dashboard. Fehler behoben: `?required=1` wurde vor dem Auslesen gelöscht.
+- Dashboard, erster Besuch: „Willkommen“ statt „Willkommen zurück“, keine Zähler, nur der Assistent. Der doppelte Button `#list-new-event` ist entfernt.
+- Assistent: PLZ-Feld entfernt. Dienstleister in der Nähe werden nicht mehr angezeigt (`partner-nearby.js` bleibt für die spätere Premium-Option).
+- Seite der Feier: „Uploads x/y“, „MB belegt“ bei Testfotos und den Kurznamen entfernt. Die Buttons „Design-Editor öffnen“, „Fotos ansehen & verwalten“ und „Gästezugang & QR öffnen“ sind raus, Checkliste und Reiter führen dorthin.
+- Anrede rund um die Feier auf „ihr“ umgestellt.
+- Tests 55/55 grün. Durchlauf als neue Kundin im Browser.
