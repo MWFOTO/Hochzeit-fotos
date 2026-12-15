@@ -134,12 +134,15 @@
         action: function () { return event.guestUrl ? linkBtn('Als Gast testen', event.guestUrl, 'fs-btn--primary fs-btn--small', { newTab: true }) : null; },
         again: function () { return event.guestUrl ? linkBtn('Nochmal testen', event.guestUrl, 'fs-btn--ghost fs-btn--small', { newTab: true }) : null; } },
       { title: 'Paket buchen', hint: 'Startet am Tag eurer Feier · einmalig pro Veranstaltung.', done: booked, booking: true,
+        // Der Bereich „Paket & Buchung“ entsteht erst nach dem Fahrplan, deshalb erst beim Klick suchen
         action: function () {
-          var panel = card.querySelector('.booking-panel');
-          return panel ? btn('Paket ansehen', 'fs-btn--primary fs-btn--small', function () {
+          if (['pending', 'trial'].indexOf(event.status) === -1) return null;
+          return btn('Paket ansehen', 'fs-btn--primary fs-btn--small', function () {
+            var panel = card.querySelector('.booking-panel');
+            if (!panel) return;
             if (panel.tagName === 'DETAILS') panel.open = true;
             panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }) : null;
+          });
         } },
       { title: 'Am Tag & danach', hint: started ? 'Live-Diashow zeigen, Fotos ansehen und alles herunterladen.' : 'Ab dem Tag eurer Feier: Live-Diashow, Fotos ansehen und alles herunterladen.',
         done: !!event.readOnly, always: started,
