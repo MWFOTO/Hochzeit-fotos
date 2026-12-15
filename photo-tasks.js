@@ -140,6 +140,8 @@ const LIMITS = { selected: 40, custom: 15, title: 60, text: 160, defaultCount: 1
 const fits = (task, occasion) => task.for === ALL || task.for.includes(occasion);
 const publicTask = task => ({ id: task.id, title: task.title, text: task.text, specific: task.for !== ALL });
 function poolFor(occasion) { return TASKS.filter(t => fits(t, occasion)).map(publicTask); }
+// Ganzer Katalog für die Anlass-Auswahl auf der Veranstalterseite
+function catalog() { return TASKS.map(t => ({ id: t.id, title: t.title, text: t.text, for: t.for === ALL ? [ALL] : t.for.slice() })); }
 
 // Gleiche Feier → gleiche Standardauswahl (kein Zufall bei jedem Seitenaufruf)
 function seeded(seed) {
@@ -177,4 +179,4 @@ function resolve(saved, occasion, seed) {
   ];
 }
 
-module.exports = { TASKS, OCCASIONS, LIMITS, poolFor, defaultSelection, sanitize, resolve };
+module.exports = { TASKS, OCCASIONS, LIMITS, poolFor, catalog, defaultSelection, sanitize, resolve };

@@ -27,8 +27,11 @@
     </section>
 
     <section class="ed-card" aria-labelledby="suggestTitle">
-      <div class="ed-card-head"><h2 id="suggestTitle">Vorschläge</h2><button type="button" class="ed-ghost" id="shuffle">🔀 Neue Vorschläge</button></div>
-      <p class="ed-hint">Passend zu eurem Anlass – und ein paar, die zu jeder Feier passen. Tippt auf „Hinzufügen“.</p>
+      <h2 id="suggestTitle">Vorschläge</h2>
+      <p class="ed-hint">Wählt einen Anlass – wir stellen euch 15 passende Aufgaben zusammen. Übernehmt sie mit einem Klick oder sucht euch einzelne aus.</p>
+      <div class="pt-chips" id="categoryChips" role="radiogroup" aria-label="Anlass der Vorschläge"></div>
+      <div class="pt-suggest-actions"><button type="button" class="ed-primary" id="adoptAll">✓ Diese 15 übernehmen</button><button type="button" class="ed-ghost" id="shuffle">🔀 Neue Vorschläge</button></div>
+      <p class="ed-hint pt-adopted" id="adoptStatus" role="status" aria-live="polite"></p>
       <ul class="pt-list" id="suggestList"></ul>
       <button type="button" class="ed-link" id="showAll"></button>
       <ul class="pt-list" id="allList" hidden></ul>

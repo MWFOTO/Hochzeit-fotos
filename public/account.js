@@ -211,7 +211,7 @@
         button(summaryActions,'Gästezugang & QR öffnen',()=>showPanel(2,true));
         link(photoActions,'Galerie öffnen',event.guestUrl.replace('?','/gallery?'));
         link(photoActions,'Live-Diashow',event.guestUrl.replace('?','/slideshow?'));
-        link(photoActions,'Fotoaufgaben',event.guestUrl.replace('?','/games?'));
+        link(photoActions,'Fotoaufgaben auswählen',`/event/${encodeURIComponent(event.id)}/fotoaufgaben`);
         link(photoActions,'Gästebuch ansehen',event.guestUrl.replace('?','/guestbook?'));
         link(accessActions,'Gästebuch verwalten',`/event/${encodeURIComponent(event.id)}/guestbook`);
         link(accessActions,'Fotoaufgaben auswählen',`/event/${encodeURIComponent(event.id)}/fotoaufgaben`);

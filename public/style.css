@@ -1912,3 +1912,6 @@ body:not(.landing-body):not(.fs-page) .site-header .brand img { width: auto !imp
     background: #49d5e8 !important; color: #101a1d !important; font-weight: 800 !important;
   }
 }
+
+/* Fotoaufgaben: Hinweis für Gastgeber (15.12.2026) */
+.owner-tasks{max-width:none;margin:24px 0 0}.owner-tasks .button{display:inline-flex}
