@@ -219,7 +219,7 @@
 
     var callout = el('div', 'fs-callout');
     var calloutText = el('span');
-    calloutText.append(txt('strong', 'Jetzt selbst testen: '), document.createTextNode('Scanne den Code mit deinem Handy. So siehst du genau, was deine Gäste erleben.'));
+    calloutText.append(txt('strong', 'Jetzt selbst testen: '), document.createTextNode('Scannt den Code mit dem Handy. So seht ihr genau, was eure Gäste erleben.'));
     callout.append(icon(ICON.phone, 22), calloutText);
 
     var copy = btn('Gästelink kopieren', 'fs-btn--primary fs-btn--block', null);
