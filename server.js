@@ -227,12 +227,14 @@ function createApp(options = {}) {
         const invoiceUrl=new URL(invoice.invoice_pdf);
         if(invoiceUrl.protocol!=='https:'||!['invoice.stripe.com','pay.stripe.com'].includes(invoiceUrl.hostname))throw new Error('Stripe hat keinen gültigen sicheren Rechnungslink geliefert.');
         const invoicePdf=await invoicePdfFetcher(invoice.invoice_pdf);
+        const guidePdf = await fs.promises.readFile(path.join(__dirname, 'assets', 'FinalSnap-Checkliste.pdf'));
         const receiptPdf=await createPaymentReceipt({invoice,isTestMode:invoice.livemode===false});
         const message=createContractConfirmation({confirmation,baseUrl:baseUrl.origin,storageLimitBytes:bookedStorageLimit(cfg),invoiceNumber:invoice.number,invoiceUrl:invoice.invoice_pdf,isTestMode:invoice.livemode===false});
         const safeInvoiceName=String(invoice.number||confirmation.album_id).replace(/[^a-zA-Z0-9_-]/g,'-');
         await mailer({to:confirmation.recipient,...message,attachments:[
           {name:`FinalSnap-Rechnung-${safeInvoiceName}.pdf`,content:invoicePdf.toString('base64')},
-          {name:`FinalSnap-Zahlungsbestaetigung-${safeInvoiceName}.pdf`,content:receiptPdf.toString('base64')}
+          {name:`FinalSnap-Zahlungsbestaetigung-${safeInvoiceName}.pdf`,content:receiptPdf.toString('base64')},
+          {name:'FinalSnap-Checkliste.pdf',content:guidePdf.toString('base64')}
         ]});
         db.prepare("UPDATE contract_confirmations SET status='sent',recipient='',attempts=attempts+1,last_error=NULL,sent_at=? WHERE payment_id=?").run(Date.now(),confirmation.payment_id);
       }catch(error){
