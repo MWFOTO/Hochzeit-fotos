@@ -894,7 +894,7 @@ function createApp(options = {}) {
     if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
     const occasion=publicDesign(req.event).occasion,saved=savedPhotoTasks(req.event);
     const plan=saved&&(saved.selected.length||saved.custom.length)?saved:{selected:photoTasks.defaultSelection(occasion,req.event.id),custom:[]};
-    res.json({event:{id:req.event.id,title:req.event.title,guestUrl:`/event/${encodeURIComponent(req.event.id)}/games?token=${encodeURIComponent(req.event.guest_token||'')}`},occasion,saved:!!saved,limits:photoTasks.LIMITS,pool:photoTasks.poolFor(occasion),selected:plan.selected,custom:plan.custom});
+    res.json({event:{id:req.event.id,title:req.event.title,guestUrl:`/event/${encodeURIComponent(req.event.id)}/games?token=${encodeURIComponent(req.event.guest_token||'')}`},occasion,saved:!!saved,limits:photoTasks.LIMITS,pool:photoTasks.poolFor(occasion),catalog:photoTasks.catalog(),selected:plan.selected,custom:plan.custom});
   });
   app.put('/api/event/:eventId/photo-tasks',loginRequired,owner,(req,res)=>{
     if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');

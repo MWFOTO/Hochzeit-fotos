@@ -225,7 +225,7 @@ test('Photo tasks: occasion defaults, organizer selection, own tasks and access'
   assert.equal((await request('/photo-tasks-admin.js')).status,200);assert.equal((await request('/photo-tasks.css')).status,200);
   const manage=(await request('/api/event/birthday/photo-tasks/manage',{user})).data;
   assert.equal(manage.occasion,'birthday');assert.equal(manage.saved,false);assert.deepEqual(manage.selected,first.data.tasks.map(t=>t.id));
-  assert.ok(manage.pool.some(t=>t.id==='b01'&&t.specific));assert.ok(!manage.pool.some(t=>t.id==='w01'));
+  assert.ok(manage.pool.some(t=>t.id==='b01'&&t.specific));assert.equal(manage.catalog.length,pool.TASKS.length);assert.deepEqual(manage.catalog.find(t=>t.id==='w01').for,['wedding']);assert.deepEqual(manage.catalog.find(t=>t.id==='a01').for,['all']);assert.ok(!manage.pool.some(t=>t.id==='w01'));
   assert.equal((await request('/api/event/birthday/photo-tasks',{method:'PUT',user,body:{selected:[],custom:[{title:'   '}]}})).status,400);
   const custom=Array.from({length:20},(_,i)=>({title:`Aufgabe ${i} `+'x'.repeat(80),text:'Erklärung\nmit Umbruch'}));
   const saved=await request('/api/event/birthday/photo-tasks',{method:'PUT',user,body:{selected:['b01','b01','zz99',42,'a05'],custom}});assert.equal(saved.status,200);
