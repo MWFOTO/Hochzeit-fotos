@@ -16,4 +16,4 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npm test
+      - run: npm test -- --test-reporter=spec
