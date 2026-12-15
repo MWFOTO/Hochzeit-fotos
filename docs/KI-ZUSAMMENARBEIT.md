@@ -125,3 +125,6 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Fotos-Bereich: Galerie, Live-Diashow, Gästebuch lesen, Alle Fotos herunterladen. Die Videogrüße sind ein sichtbarer Abschnitt statt einer zugeklappten Box (`videoCount` neu in `/api/events`). Die doppelten Buttons „Gästebuch ansehen/verwalten“ und „Fotos verwalten“ sind entfernt.
 - Tests 56/56 grün. Durchlauf im Browser am Desktop und mobil.
 - Nachtrag (Wunsch Matthias): Die Fotoaufgaben-Seite hat oben „← Zurück“ und unten „✓ Fertig – zurück zu den Extras“, beides führt zu den Extras. Erledigte Stationen im Fahrplan sind nicht mehr durchgestrichen. Sie haben jetzt einen kleinen Button („Datum ändern“, „Design ändern“, „Extras ändern“, „Nochmal testen“). Die Haken setzt das System anhand echter Aktionen, deshalb gibt es kein manuelles Enthaken.
+
+### 15.12.2026 · Claude · Branch `claude/fahrplan-paket-button`
+- Fehler behoben: Bei der Station „Paket buchen“ fehlte der Button. Der Fahrplan wird gebaut, bevor der Bereich „Paket & Buchung“ existiert (`finalsnap:event-rendered` kommt vor `card.append(chooser)`). Jetzt sucht „Paket ansehen“ den Bereich erst beim Klick, klappt ihn auf und springt hin. Der Buchungstext verweist nicht mehr auf den entfernten Button „Fotos verwalten“.
