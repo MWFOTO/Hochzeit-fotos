@@ -146,7 +146,9 @@ test('Checkout idempotency, signature, unpaid/amount/live rejection and delayed 
     fs.readFileSync(path.join(__dirname, '../assets/FinalSnap-Checkliste.pdf')));
   // The event starts in 30 days. The confirmation must show the purchased allowance.
   for (const body of [contractMail.text, contractMail.html]) {
-    assert.match(body, /FinalSnap-Checkliste/);
+    assert.match(body, /Matthias von FinalSnap/);
+    assert.match(body, /FinalSnap-Checkliste im Anhang/);
+    assert.ok(body.indexOf('Matthias von FinalSnap') < body.indexOf('Fotospeicher'));
     assert.match(body, /bis zu 25 GB/);
     assert.match(body, /in voller Auflösung/);
     assert.doesNotMatch(body, /250 MB|Originaldateien und Videos sind nicht enthalten/);

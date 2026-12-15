@@ -12,7 +12,14 @@ function createContractConfirmation({confirmation, baseUrl, storageLimitBytes, i
   const eventId = escapeHtml(confirmation.album_id);
   const storage = bytes(storageLimitBytes);
   const storageInfo = `Ab dem Veranstaltungstag stehen euch bis zu ${storage} für Originalfotos, Galerieansichten und Vorschaubilder zur Verfügung. Wir speichern eure Fotos in voller Auflösung und entfernen GPS-Standortdaten. Für Galerie und Diashow erstellen wir kleinere JPEG-Kopien.`;
-  const guideHint = 'Im Anhang findest du auch die FinalSnap-Checkliste mit Tipps für mehr Gästefotos und einer fertigen Ansage für den DJ.';
+  const welcome = [
+    'Hey, vielen Dank, dass du dich für FinalSnap entschieden hast! Ich freue mich riesig, dass FinalSnap bei deiner Feier dabei ist.',
+    'Ich wünsche dir eine richtig schöne Feier und jede Menge Fotos, bei denen du hinterher denkst: „Wie gut, dass jemand genau diesen Moment festgehalten hat!“',
+    'Mein Tipp vorab: Schnapp dir bei der Begrüßung ein paar Gäste, macht zusammen das erste Foto und zeigt allen, wie es über den QR-Code ins Album kommt.',
+    'Schau dir vor der Feier die FinalSnap-Checkliste im Anhang an. In der PDF findest du Ideen für die QR-Karten, einen Text für deine Einladung und eine fertige Ansage, die du direkt an deinen DJ weitergeben kannst.',
+    'Viel Spaß beim Feiern!',
+    'Matthias von FinalSnap'
+  ];
   const legalText = [
     'VERTRAGSBEDINGUNGEN – Fassung '+(confirmation.terms_version||'2026-11-04-2'),
     'Anbieter: Matthias Wendland – Matthias Wendland Fotografie, Kupferweg 10, 33334 Gütersloh, Deutschland; info@finalsnap.de.',
@@ -37,6 +44,7 @@ function createContractConfirmation({confirmation, baseUrl, storageLimitBytes, i
   const text = [
     'BESTELLBESTÄTIGUNG UND ZAHLUNGSBELEG',
     isTestMode?'TESTBETRIEB: Es wurde kein echtes Geld eingezogen.':'',
+    welcome.join('\n\n'),
     '',`Produkt: FinalSnap Fotoalbum für „${confirmation.title}” (${confirmation.album_id}).`,
     `Bezahlt: ${amount} einschließlich deutscher Umsatzsteuer.`,
     `Rechnungsnummer: ${invoiceNumber||'siehe beigefügte PDF-Rechnung'}.`,
@@ -44,12 +52,12 @@ function createContractConfirmation({confirmation, baseUrl, storageLimitBytes, i
     `Leistungsbeginn: ${start}. Laufzeit: 90 Tage ab Veranstaltungsdatum.`,
     `Fotospeicher: ${storageInfo}`,
     '',`Die PDF-Rechnung und eine separate Zahlungsbestätigung sind als Dateien angehängt.${invoiceUrl?` Die Rechnung kann außerdem über das Konto geöffnet werden: ${invoiceUrl}`:''}`,
-    guideHint,
     '',...legalText,'',`Fragen: info@finalsnap.de · ${baseUrl}`
   ].filter(Boolean).join('\n');
   const section = (heading, body) => `<section style="margin:24px 0"><h2 style="font-size:17px;color:#182b48;margin:0 0 8px">${escapeHtml(heading)}</h2><p style="font-size:14px;line-height:1.6;color:#34445c;margin:0">${escapeHtml(body)}</p></section>`;
   const legalHtml = legalText.map(line=>line?`<p style="font-size:13px;line-height:1.65;color:#34445c;margin:0 0 12px">${escapeHtml(line)}</p>`:'').join('');
-  const html = `<!doctype html><html lang="de"><body style="margin:0;background:#f3f6fa;font-family:Arial,Helvetica,sans-serif;color:#182b48"><main style="max-width:680px;margin:24px auto;padding:0 12px"><article style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden"><header style="padding:28px 32px;background:#172b48;color:#fff"><div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.8">FinalSnap</div><h1 style="font-size:25px;margin:10px 0 0">Bestellung bestätigt</h1></header><div style="padding:28px 32px"><p style="font-size:15px;line-height:1.6;margin:0 0 18px">Danke für deine Bestellung. Hier findest du die Zusammenfassung und die Vertragsinformationen.</p>${isTestMode?'<p style="padding:12px 14px;background:#fff7dd;border-radius:8px;color:#704c00;font-size:14px">Testbetrieb: Es wurde kein echtes Geld eingezogen.</p>':''}<div style="padding:18px;background:#f3f6fa;border-radius:10px">${section('Dein Album',`FinalSnap Fotoalbum · ${confirmation.title} · Album-ID ${confirmation.album_id}`)}${section('Zahlung',`Bezahlt: ${amount} inkl. deutscher Umsatzsteuer · Rechnung ${invoiceNumber||'als PDF angehängt'}`)}${section('Leistungszeitraum',`Beginn: ${start} · 90 Tage ab Veranstaltungsdatum`)}${section('Fotospeicher',storageInfo)}${section('Tipps für eure Feier',guideHint)}</div><p style="font-size:14px;line-height:1.6;margin:20px 0">Die Rechnung und die separate Zahlungsbestätigung sind dieser E-Mail als PDF angehängt. Die Rechnung kannst du auch in deinem <a href="${escapeHtml(baseUrl)}/dashboard" style="color:#3e55d8">FinalSnap-Konto</a> aufrufen.</p><hr style="border:0;border-top:1px solid #e2e8f0;margin:26px 0"><h2 style="font-size:19px">Vertrags- und Widerrufsinformationen</h2>${legalHtml}<p style="font-size:13px;color:#596b85;margin-top:24px">Matthias Wendland · Matthias Wendland Fotografie · Kupferweg 10 · 33334 Gütersloh · <a href="mailto:info@finalsnap.de">info@finalsnap.de</a><br><a href="${escapeHtml(baseUrl)}/datenschutz">Datenschutz</a> · <a href="${escapeHtml(baseUrl)}/widerruf">Widerruf</a></p></div></article></main></body></html>`;
+  const welcomeHtml = welcome.map(line => `<p style="font-size:15px;line-height:1.55;margin:0 0 14px">${escapeHtml(line)}</p>`).join('');
+  const html = `<!doctype html><html lang="de"><body style="margin:0;background:#f3f6fa;font-family:Arial,Helvetica,sans-serif;color:#182b48"><main style="max-width:680px;margin:24px auto;padding:0 12px"><article style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden"><header style="padding:28px 32px;background:#172b48;color:#fff"><div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.8">FinalSnap</div><h1 style="font-size:25px;margin:10px 0 0">Bestellung bestätigt</h1></header><div style="padding:28px 32px">${isTestMode?'<p style="padding:12px 14px;background:#fff7dd;border-radius:8px;color:#704c00;font-size:14px">Testbetrieb: Es wurde kein echtes Geld eingezogen.</p>':''}${welcomeHtml}<div style="padding:18px;background:#f3f6fa;border-radius:10px">${section('Dein Album',`FinalSnap Fotoalbum · ${confirmation.title} · Album-ID ${confirmation.album_id}`)}${section('Zahlung',`Bezahlt: ${amount} inkl. deutscher Umsatzsteuer · Rechnung ${invoiceNumber||'als PDF angehängt'}`)}${section('Leistungszeitraum',`Beginn: ${start} · 90 Tage ab Veranstaltungsdatum`)}${section('Fotospeicher',storageInfo)}</div><p style="font-size:14px;line-height:1.6;margin:20px 0">Die Rechnung und die separate Zahlungsbestätigung sind dieser E-Mail als PDF angehängt. Die Rechnung kannst du auch in deinem <a href="${escapeHtml(baseUrl)}/dashboard" style="color:#3e55d8">FinalSnap-Konto</a> aufrufen.</p><hr style="border:0;border-top:1px solid #e2e8f0;margin:26px 0"><h2 style="font-size:19px">Vertrags- und Widerrufsinformationen</h2>${legalHtml}<p style="font-size:13px;color:#596b85;margin-top:24px">Matthias Wendland · Matthias Wendland Fotografie · Kupferweg 10 · 33334 Gütersloh · <a href="mailto:info@finalsnap.de">info@finalsnap.de</a><br><a href="${escapeHtml(baseUrl)}/datenschutz">Datenschutz</a> · <a href="${escapeHtml(baseUrl)}/widerruf">Widerruf</a></p></div></article></main></body></html>`;
   return {subject,text,html};
 }
 
