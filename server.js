@@ -77,7 +77,8 @@ function validEventDate(value,now=Date.now()) {
 }
 const startAt = e => e?.event_date ? berlinMidnight(e.event_date) : Number(e?.created_at||0);
 const testMode = e => !!e && (e.status==='trial' || (e.status==='paid' && startAt(e)>Date.now()));
-const eventStorageLimit = (e,cfg) => testMode(e)?Math.min(TEST_STORAGE_BYTES,Number(cfg.MAX_EVENT_BYTES||25*1024**3)):Number(cfg.MAX_EVENT_BYTES||25*1024**3);
+const bookedStorageLimit = cfg => Number(cfg.MAX_EVENT_BYTES || 25 * 1024 ** 3);
+const eventStorageLimit = (e,cfg) => testMode(e) ? Math.min(TEST_STORAGE_BYTES, bookedStorageLimit(cfg)) : bookedStorageLimit(cfg);
 const eventPhotoLimit = (e,cfg={}) => testMode(e)?TEST_PHOTO_LIMIT:e?.status==='pilot'?Number(cfg.MAX_EVENT_PHOTOS||2000):null;
 const active = e => e && ['paid','trial','pilot'].includes(e.status) && Math.min(e.expires_at,retentionUntil(e)) > Date.now() && !e.deleted_at;
 const readable = e => e && ['paid','trial','pilot'].includes(e.status) && retentionUntil(e) > Date.now() && !e.deleted_at;
@@ -216,7 +217,7 @@ function createApp(options = {}) {
     }
   }
   async function flushContractConfirmations() {
-    const pending=db.prepare("SELECT c.*,p.amount_cents,p.customer_type,p.early_start_requested_at,p.early_start_acknowledged_at,p.terms_version,p.stripe_invoice_id,e.id album_id,e.title,e.event_date,e.email,e.status event_status FROM contract_confirmations c JOIN payments p ON p.id=c.payment_id JOIN events e ON e.id=p.event_id WHERE c.status='pending' ORDER BY c.created_at LIMIT 20").all();
+    const pending=db.prepare("SELECT c.*,p.amount_cents,p.customer_type,p.early_start_requested_at,p.early_start_acknowledged_at,p.terms_version,p.stripe_invoice_id,e.id album_id,e.title,e.event_date,e.email FROM contract_confirmations c JOIN payments p ON p.id=c.payment_id JOIN events e ON e.id=p.event_id WHERE c.status='pending' ORDER BY c.created_at LIMIT 20").all();
     for(const confirmation of pending){
       try{
         if(!mailer)throw new Error('Brevo-Versand ist nicht eingerichtet.');
@@ -226,12 +227,14 @@ function createApp(options = {}) {
         const invoiceUrl=new URL(invoice.invoice_pdf);
         if(invoiceUrl.protocol!=='https:'||!['invoice.stripe.com','pay.stripe.com'].includes(invoiceUrl.hostname))throw new Error('Stripe hat keinen gültigen sicheren Rechnungslink geliefert.');
         const invoicePdf=await invoicePdfFetcher(invoice.invoice_pdf);
+        const guidePdf = await fs.promises.readFile(path.join(__dirname, 'assets', 'FinalSnap-Checkliste.pdf'));
         const receiptPdf=await createPaymentReceipt({invoice,isTestMode:invoice.livemode===false});
-        const message=createContractConfirmation({confirmation,baseUrl:baseUrl.origin,storageLimitBytes:eventStorageLimit({status:confirmation.event_status,event_date:confirmation.event_date,created_at:confirmation.created_at},cfg),invoiceNumber:invoice.number,invoiceUrl:invoice.invoice_pdf,isTestMode:invoice.livemode===false});
+        const message=createContractConfirmation({confirmation,baseUrl:baseUrl.origin,storageLimitBytes:bookedStorageLimit(cfg),invoiceNumber:invoice.number,invoiceUrl:invoice.invoice_pdf,isTestMode:invoice.livemode===false});
         const safeInvoiceName=String(invoice.number||confirmation.album_id).replace(/[^a-zA-Z0-9_-]/g,'-');
         await mailer({to:confirmation.recipient,...message,attachments:[
           {name:`FinalSnap-Rechnung-${safeInvoiceName}.pdf`,content:invoicePdf.toString('base64')},
-          {name:`FinalSnap-Zahlungsbestaetigung-${safeInvoiceName}.pdf`,content:receiptPdf.toString('base64')}
+          {name:`FinalSnap-Zahlungsbestaetigung-${safeInvoiceName}.pdf`,content:receiptPdf.toString('base64')},
+          {name:'FinalSnap-Checkliste.pdf',content:guidePdf.toString('base64')}
         ]});
         db.prepare("UPDATE contract_confirmations SET status='sent',recipient='',attempts=attempts+1,last_error=NULL,sent_at=? WHERE payment_id=?").run(Date.now(),confirmation.payment_id);
       }catch(error){
@@ -474,7 +477,7 @@ function createApp(options = {}) {
     }
     res.json({freeBytes:diskFreeBytes,totalBytes:diskTotalBytes,usedBytes:diskTotalBytes-diskFreeBytes,warning:uploadDisk.warning,uploadsPaused:uploadDisk.uploadsPaused,location:'server-disk',uploadDisk});
   });
-  app.get('/api/plans',(req,res)=>{const plan=PLANS.event;res.json({event:{...plan,photoLimit:null,storageLimitMB:Math.floor(Number(cfg.MAX_EVENT_BYTES||25*1024**3)/1024**2),storageLimitGB:Number((Number(cfg.MAX_EVENT_BYTES||25*1024**3)/1024**3).toFixed(1))}});});
+  app.get('/api/plans',(req,res)=>{const plan=PLANS.event;res.json({event:{...plan,photoLimit:null,storageLimitMB:Math.floor(bookedStorageLimit(cfg)/1024**2),storageLimitGB:Number((bookedStorageLimit(cfg)/1024**3).toFixed(1))}});});
   app.get('/api/reviews',(req,res)=>{
     const reviews=db.prepare('SELECT rating,message,created_at FROM experience_reviews WHERE approved=1 AND publish_consent=1 ORDER BY created_at DESC LIMIT 30').all();
     const summary=db.prepare('SELECT COUNT(*) count,AVG(rating) average FROM experience_reviews WHERE approved=1 AND publish_consent=1').get();

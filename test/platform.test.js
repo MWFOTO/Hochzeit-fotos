@@ -140,6 +140,17 @@ test('Checkout idempotency, signature, unpaid/amount/live rejection and delayed 
   assert.equal(deliveredConfirmation.status,'sent');assert.equal(deliveredConfirmation.attempts,2);assert.equal(deliveredConfirmation.recipient,'');
   const contractMail=sentMail.find(message=>message.subject.includes('Bestellbestätigung'));
   assert.ok(contractMail);assert.match(contractMail.text,/49,90 €/);assert.match(contractMail.text,/WIDERRUFSBELEHRUNG/i);assert.match(contractMail.text,/Muster-Widerrufsformular/);assert.match(contractMail.html,/Bestellung bestätigt/);assert.match(contractMail.text,/PDF-Rechnung und eine separate Zahlungsbestätigung sind als Dateien angehängt/);assert.equal(contractMail.attachments[0].name,'FinalSnap-Rechnung-TEST-001.pdf');assert.equal(Buffer.from(contractMail.attachments[0].content,'base64').toString(),'%PDF-1.4 test invoice');
+  assert.equal(contractMail.attachments.length, 3);
+  assert.equal(contractMail.attachments[2].name, 'FinalSnap-Checkliste.pdf');
+  assert.deepEqual(Buffer.from(contractMail.attachments[2].content, 'base64'),
+    fs.readFileSync(path.join(__dirname, '../assets/FinalSnap-Checkliste.pdf')));
+  // The event starts in 30 days. The confirmation must show the purchased allowance.
+  for (const body of [contractMail.text, contractMail.html]) {
+    assert.match(body, /FinalSnap-Checkliste/);
+    assert.match(body, /bis zu 25 GB/);
+    assert.match(body, /in voller Auflösung/);
+    assert.doesNotMatch(body, /250 MB|Originaldateien und Videos sind nicht enthalten/);
+  }
   const expiry=app.locals.db.prepare('SELECT expires_at FROM events WHERE id=?').get('birthday').expires_at;
   assert.equal(await webhook(paid,{id:'evt_paid'}),200);assert.equal(await webhook(paid,{id:'evt_second'}),200);
   assert.equal(app.locals.db.prepare('SELECT expires_at FROM events WHERE id=?').get('birthday').expires_at,expiry);
