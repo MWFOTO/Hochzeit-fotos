@@ -628,3 +628,11 @@ body.fs-page::before {
 /* Glas-Effekt und Einblend-Animation vertragen sich nicht in allen Browsern (Inhalt blieb blass) */
 .fs-page .fs-welcome { animation: none; }
 .fs-notice-page { margin-top: 12vh; }
+.fs-embed .fs-wizard__step legend { float: left; width: 100%; } /* normale Überschrift statt Sonder-Legende: wird beim Einblenden nicht abgeschnitten */
+.fs-embed .fs-wizard__step legend + * { clear: both; }
+
+/* ---------- Videogruß-Seite im Album-Look ---------- */
+.fs-video-page [hidden] { display: none !important; }
+.fs-video { display: block; width: 100%; max-height: 55vh; margin: 4px 0 0; border-radius: 18px; background: #111317; box-shadow: 0 14px 40px rgba(0,0,0,.4); object-fit: cover; }
+.fs-video__status { margin: 0; min-height: 2.6em; color: var(--fs-text); font-weight: 600; text-align: center; }
+.fs-video__note { margin: 4px 0 0; color: var(--fs-muted); font-size: 14px; text-align: center; }

@@ -2,38 +2,50 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Videogrußbox · FinalSnap</title>
-  <link rel="stylesheet" href="/style.css">
-  <style>
-    main { max-width: 36rem; margin: 3rem auto; padding: 1.5rem; }
-    video { display: block; width: 100%; max-height: 55vh; margin-block: 1rem; background: #141622; border-radius: 1rem; }
-    [hidden] { display: none !important; }
-    #status { min-height: 2.75rem; }
-    .choice { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c1e23">
+  <title>Videogruß · FinalSnap</title>
+  <!-- Im selben Look wie Upload-Seite und Galerie: Name, Farbe, Titelbild und Hintergrund der Feier -->
+  <link rel="stylesheet" href="/fs-design.css">
   <script src="/guest-access.js" defer></script>
   <script src="/video-grussbox.js" defer></script>
+  <script src="/guest-experience.js" defer></script>
 </head>
-<body>
-  <main>
-    <p>FinalSnap · Videogrußbox</p>
-    <h1>Ein Videogruß für euch</h1>
-    <p>Was möchtest du den Gastgebern mit auf den Weg geben? Sag es in einem kurzen Video von bis zu 30 Sekunden.</p>
-    <video id="preview" playsinline hidden></video>
-    <p id="status" role="status">Du kannst einen Gruß aufnehmen oder ein Video vom Handy auswählen.</p>
-    <div class="choice">
-      <button id="camera" type="button" class="button secondary">Kamera öffnen</button>
-      <button id="record" type="button" class="button primary" hidden>Aufnahme starten</button>
-      <button id="stop" type="button" class="button secondary" hidden>Aufnahme beenden</button>
-      <button id="reset" type="button" class="button secondary" hidden>Verwerfen</button>
-      <button id="file-label" type="button" class="button secondary">Video auswählen</button>
-      <input id="file" type="file" accept="video/*" hidden>
-      <button id="send" type="button" class="button primary" hidden>Gruß abschicken</button>
+<body class="fs-page fs-video-page">
+  <header class="site-header fs-header">
+    <a class="brand fs-logo" href="/" aria-label="FinalSnap Startseite">
+      <img src="/finalsnap-logo.webp" alt="FinalSnap" width="64" height="38">
+    </a>
+    <div class="fs-header__actions">
+      <a class="fs-btn fs-btn--secondary fs-btn--small" id="manage-back" href="/dashboard" hidden>Zur Verwaltung</a>
     </div>
-    <p>Deinen Videogruß kann der Veranstalter ansehen und herunterladen.</p>
-    <a id="back" class="button secondary" href="/">Zurück zum Event</a>
+  </header>
+
+  <div class="fs-hero" aria-hidden="true">
+    <div class="fs-hero__fallback"></div>
+    <img class="fs-hero__img" id="fs-hero-img" alt="" hidden>
+  </div>
+
+  <main class="fs-welcome" id="fs-welcome">
+    <span class="fs-eyebrow">Videogruß</span>
+    <h1 class="fs-title event-title">Unsere Feier</h1>
+    <p class="fs-lead" data-keep-text>Was möchtest du den Gastgebern mit auf den Weg geben? Sag es in einem kurzen Video von bis zu 30 Sekunden.</p>
+
+    <video id="preview" class="fs-video" playsinline hidden></video>
+    <p id="status" class="fs-video__status" role="status">Du kannst einen Gruß aufnehmen oder ein Video vom Handy auswählen.</p>
+
+    <div class="fs-actions">
+      <button id="camera" type="button" class="fs-btn fs-btn--primary fs-btn--xl fs-btn--block">Kamera öffnen</button>
+      <button id="record" type="button" class="fs-btn fs-btn--primary fs-btn--xl fs-btn--block" hidden>● Aufnahme starten</button>
+      <button id="stop" type="button" class="fs-btn fs-btn--primary fs-btn--xl fs-btn--block" hidden>■ Aufnahme beenden</button>
+      <button id="send" type="button" class="fs-btn fs-btn--primary fs-btn--xl fs-btn--block" hidden>Gruß abschicken</button>
+      <button id="reset" type="button" class="fs-btn fs-btn--secondary fs-btn--block" hidden>Verwerfen</button>
+      <button id="file-label" type="button" class="fs-btn fs-btn--secondary fs-btn--block">Video auswählen</button>
+      <input id="file" type="file" accept="video/*" hidden>
+    </div>
+
+    <p class="fs-video__note">Deinen Videogruß können die Gastgeber ansehen und herunterladen.</p>
+    <a id="back" class="fs-btn fs-btn--ghost fs-btn--block" href="/">← Zurück zum Album</a>
   </main>
-<footer class="legal-footer"><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></footer>
 </body>
 </html>

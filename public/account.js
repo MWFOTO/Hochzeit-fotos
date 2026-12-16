@@ -127,10 +127,10 @@
         chooser=element('details');chooser.className='upgrade-panel';chooser.open=reopenChooserFor===event.id;if(chooser.open){reopenChooserFor=null;setTimeout(()=>chooser.scrollIntoView({behavior:'smooth',block:'start'}),120);}chooser.append(element('summary','Paket & Buchung'));
         chooser.append(element('p',`Kostenlos testen braucht keine Zahlung: Bis zu 25 Fotos könnt ihr schon jetzt hochladen. Der Endpreis beträgt ${new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format((event.priceCents||4990)/100)} inkl. 19 % USt. für Privat- und Geschäftskunden. ${event.stripeLive?'Du bezahlst einmalig über Stripe.':'„Testzahlung starten“ öffnet den Stripe-Testcheckout. Es wird kein echtes Geld eingezogen.'}`));
         const buyerLabel=element('label','Kauf als');const buyerType=element('select');for(const [value,label] of [['consumer','Privatkunde'],['business','Geschäftskunde']]){const option=element('option',label);option.value=value;buyerType.append(option);}buyerType.value=event.customerType||'consumer';buyerLabel.append(buyerType);chooser.append(buyerLabel);
-        const termsLabel=element('label');termsLabel.className='check-label';const termsAcceptance=element('input');termsAcceptance.type='checkbox';termsAcceptance.checked=event.termsAccepted&&event.termsVersion===TERMS_VERSION;const termsText=document.createTextNode(' Ich habe die ');const termsLink=element('a','Leistungsbedingungen');termsLink.href='/bedingungen';termsLink.target='_blank';termsLink.rel='noopener';termsLabel.append(termsAcceptance,termsText,termsLink,document.createTextNode(' gelesen und akzeptiere sie.'));
+        const termsLabel=element('label');termsLabel.className='check-label';const termsAcceptance=element('input');termsAcceptance.type='checkbox';termsAcceptance.checked=event.termsAccepted&&event.termsVersion===TERMS_VERSION;const termsText=document.createTextNode(' Ich habe die ');const termsLink=element('a','Leistungsbedingungen');termsLink.href='/bedingungen';termsLink.target='_blank';termsLink.rel='noopener';const termsCopy=element('span');termsCopy.append(termsText,termsLink,document.createTextNode(' gelesen und akzeptiere sie.'));termsLabel.append(termsAcceptance,termsCopy);
         const earlyStartRequired=!!event.startsAt&&event.startsAt<Date.now()+14*86400000;
-        const earlyStartRequestLabel=element('label');earlyStartRequestLabel.className='check-label';const earlyStartRequest=element('input');earlyStartRequest.type='checkbox';earlyStartRequest.checked=event.earlyStartRequested;earlyStartRequestLabel.append(earlyStartRequest,document.createTextNode(' Ich verlange ausdrücklich, dass FinalSnap mit dem entgeltlichen Albumdienst vor Ablauf der 14-tägigen Widerrufsfrist beginnt, wenn mein Veranstaltungsdatum innerhalb dieser Frist liegt.'));
-        const earlyStartAcknowledgementLabel=element('label');earlyStartAcknowledgementLabel.className='check-label';const earlyStartAcknowledgement=element('input');earlyStartAcknowledgement.type='checkbox';earlyStartAcknowledgement.checked=event.earlyStartAcknowledged;earlyStartAcknowledgementLabel.append(earlyStartAcknowledgement,document.createTextNode(' Ich bestätige, dass ich bei einem Widerruf angemessenen Wertersatz für bereits erbrachte Leistungen schulden kann und mein Widerrufsrecht erst mit vollständiger Erbringung des Dienstes erlischt.'));
+        const earlyStartRequestLabel=element('label');earlyStartRequestLabel.className='check-label';const earlyStartRequest=element('input');earlyStartRequest.type='checkbox';earlyStartRequest.checked=event.earlyStartRequested;earlyStartRequestLabel.append(earlyStartRequest,element('span',' Ich verlange ausdrücklich, dass FinalSnap mit dem entgeltlichen Albumdienst vor Ablauf der 14-tägigen Widerrufsfrist beginnt, wenn mein Veranstaltungsdatum innerhalb dieser Frist liegt.'));
+        const earlyStartAcknowledgementLabel=element('label');earlyStartAcknowledgementLabel.className='check-label';const earlyStartAcknowledgement=element('input');earlyStartAcknowledgement.type='checkbox';earlyStartAcknowledgement.checked=event.earlyStartAcknowledged;earlyStartAcknowledgementLabel.append(earlyStartAcknowledgement,element('span',' Ich bestätige, dass ich bei einem Widerruf angemessenen Wertersatz für bereits erbrachte Leistungen schulden kann und mein Widerrufsrecht erst mit vollständiger Erbringung des Dienstes erlischt.'));
         const withdrawalInfo=element('p');withdrawalInfo.className='small';withdrawalInfo.append(document.createTextNode('Widerrufsinformation: '));const withdrawalLink=element('a','Widerrufsrecht und Musterformular');withdrawalLink.href='/widerruf';withdrawalLink.target='_blank';withdrawalLink.rel='noopener';withdrawalInfo.append(withdrawalLink);
         const consentMessage=element('p');consentMessage.setAttribute('role','status');consentMessage.setAttribute('aria-live','polite');
         const updateEarlyStartVisibility=()=>{const visible=buyerType.value==='consumer'&&earlyStartRequired;earlyStartRequestLabel.hidden=!visible;earlyStartAcknowledgementLabel.hidden=!visible;withdrawalInfo.hidden=buyerType.value!=='consumer';};buyerType.addEventListener('change',updateEarlyStartVisibility);updateEarlyStartVisibility();
@@ -210,6 +210,14 @@
         const extrasHint=element('p');extrasHint.className='setting-note';extrasHint.append(document.createTextNode('Gästebuch, Fotoaufgaben und Videogrüße schaltet ihr unter '));const extrasLink=element('a','Extras für eure Gäste');extrasLink.href=`/event/${encodeURIComponent(event.id)}/extras`;extrasHint.append(extrasLink,document.createTextNode(' ein und aus.'));settingsTop.append(extrasHint);
         const linkBox=element('div');linkBox.className='setting-block';linkBox.append(element('h4','Gästelink erneuern'),element('p','Nur nötig, wenn der Link in falsche Hände geraten ist. Bisherige Links und gedruckte QR-Karten funktionieren danach nicht mehr.'));settings.append(linkBox);
         button(linkBox,'Neuen Gästelink erstellen',async()=>{if(confirm('Achtung: Alle bisherigen Gästelinks und bereits gedruckten QR-Karten funktionieren danach nicht mehr. Möchtest du trotzdem einen neuen Link erstellen?')){await api(`/api/event/${event.id}/rotate-token`,'POST');await load();}});
+        // Noch nicht gebucht: Freischalten gut sichtbar ganz oben in der Übersicht, nicht nur unten bei „Paket & Buchung“
+        if(chooser&&summarySection){
+          const bookBar=element('div');bookBar.className='book-bar';
+          const bookText=element('p');bookText.append(element('strong','Album freischalten'),element('span',event.priceCents?`${new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(event.priceCents/100)} einmalig · kein Abo`:'Einmalig pro Feier · kein Abo'));
+          const bookButton=element('button','Jetzt buchen');bookButton.type='button';bookButton.className='primary';
+          bookButton.addEventListener('click',()=>{chooser.open=true;chooser.scrollIntoView({behavior:'smooth',block:'start'});});
+          bookBar.append(bookText,bookButton);summarySection.prepend(bookBar);
+        }
         document.dispatchEvent(new CustomEvent('finalsnap:event-rendered',{detail:{event,card,summarySection,accessSection,active:activeEvent===event.id}}));
       }
       const danger=element('details');danger.className='event-delete-bar';danger.append(element('summary','Veranstaltung entfernen'));card.append(danger);
@@ -244,8 +252,10 @@
   const eventStepSubmit=document.getElementById('event-step-submit');
   const eventStepTitles=['Dein Name','Name der Veranstaltung','Veranstaltungsdatum','Freigabe und Paket'];
   let eventStepIndex=0, slugEdited=false;
-  const renderEventStep=()=>{
+  const renderEventStep=(reveal=false)=>{
     eventSteps.forEach((step,index)=>step.hidden=index!==eventStepIndex);
+    // Nach „Weiter“/„Zurück“ die Überschrift des neuen Schritts ganz zeigen (nicht unter der Kopfleiste)
+    if(reveal)requestAnimationFrame(()=>{const head=document.getElementById('event-step-label')||eventSteps[eventStepIndex];const top=head.getBoundingClientRect().top;if(top<90||top>window.innerHeight*0.6)window.scrollTo({top:Math.max(0,window.scrollY+top-90),behavior:'smooth'});});
     eventStepLabel.textContent=`Schritt ${eventStepIndex+1} von ${eventSteps.length} · ${eventStepTitles[eventStepIndex]}`;
     eventStepProgress.value=eventStepIndex+1;
     eventStepBack.hidden=eventStepIndex===0;
@@ -254,7 +264,7 @@
   };
   const accountGreeting=document.getElementById('account-greeting');
   const showGreeting=()=>{document.getElementById('welcome-name').textContent=displayName?`, ${displayName}`:'';};
-  eventStepBack.addEventListener('click',()=>{eventStepIndex=Math.max(0,eventStepIndex-1);renderEventStep();});
+  eventStepBack.addEventListener('click',()=>{eventStepIndex=Math.max(0,eventStepIndex-1);renderEventStep(true);});
   eventStepNext.addEventListener('click',async()=>{
     const panel=eventSteps[eventStepIndex], invalid=[...panel.querySelectorAll('input,select')].find(input=>!input.checkValidity());
     if(invalid){invalid.reportValidity();return;}
@@ -263,7 +273,7 @@
     if(stepError){stepError.hidden=true;stepError.textContent='';}
     try{
       if(eventStepIndex===0){try{const profile=await api('/api/auth/profile','PATCH',{displayName:organizerNameInput.value});displayName=profile.displayName;showGreeting();}catch(error){displayName=organizerNameInput.value.trim();showGreeting();report(error);if(stepError){stepError.textContent='Dein Name konnte gerade nicht gespeichert werden. Du kannst trotzdem mit der Einrichtung fortfahren.';stepError.hidden=false;}}}
-      eventStepIndex=Math.min(eventSteps.length-1,eventStepIndex+1);renderEventStep();
+      eventStepIndex=Math.min(eventSteps.length-1,eventStepIndex+1);renderEventStep(true);
     }catch(error){report(error);if(stepError){stepError.textContent=error.message||'Dein Name konnte gerade nicht gespeichert werden. Bitte versuche es erneut.';stepError.hidden=false;stepError.scrollIntoView({behavior:'smooth',block:'center'});}}
     finally{eventStepNext.disabled=false;}
   });

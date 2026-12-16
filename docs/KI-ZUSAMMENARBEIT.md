@@ -152,3 +152,12 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Ein ZIP ohne Fotos zeigt eine freundliche Seite, und der ZIP-Button bleibt ausgeblendet, solange es keine Fotos gibt.
 - Registrieren mit einer vorhandenen E-Mail nennt jetzt den Grund. Das Passwortfeld zeigt beim Registrieren „Mindestens 12 Zeichen“.
 - Tests 58/58 (neu: gemeinsame Galerie und freundliche Seiten).
+
+### 16.12.2026 · Claude · Branch `claude/mobil-checkout-video` (Paket E aus dem Testbericht)
+- Checkout: Die Texte der Einwilligungs-Checkboxen stehen jetzt in einem `span`. Vorher wurden die einzelnen Textstücke als Flex-Elemente auf schmalen Handys auseinandergerissen. Neu ist die Leiste „Album freischalten · 49,90 € einmalig“ mit „Jetzt buchen“ oben in der Übersicht, solange nicht gebucht ist. Sie öffnet „Paket & Buchung“.
+- Meta-Einwilligung auf der Startseite: kompakte, dunkle und gut lesbare Leiste (`.fs-consent`) mit zwei gleichwertigen Buttons statt eines großen weißen Kastens. Der Wortlaut ist unverändert.
+- Diashow mobil: Die alte Regel `.slideshow-back {position:fixed}` hat die Zurück-Links übereinandergelegt. Jetzt sind es zwei saubere Reihen, der Tipp steht darunter.
+- Anlege-Assistent: Nach „Weiter“ oder „Zurück“ scrollt die Seite zur Schrittanzeige. Die Legend ist als normale Überschrift gesetzt (`float`).
+- Dashboard: Die Kennzahlen sind bis zum Laden ausgeblendet, „0 Veranstaltungen“ blitzt nicht mehr auf.
+- Videogruß-Seite neu im Album-Look (`fs-design.css`): Name, Farbe, Titelbild und Hintergrund der Feier. Vorher stand ein unstylter Inline-Block auf `style.css`. Alle IDs für `video-grussbox.js` sind unverändert.
+- Tests 58/58. Mobil (375 px) im Browser geprüft.
