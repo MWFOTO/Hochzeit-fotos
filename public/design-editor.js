@@ -282,6 +282,8 @@
 
   /* ---------- Eingaben ---------- */
   ['#eventTitle', ...Object.values(textFields)].forEach(sel => $(sel).addEventListener('input', () => { schedulePreview(); scheduleSave(); }));
+  $('#ownTitle').addEventListener('input', () => { $('#eventTitle').value = $('#ownTitle').value; $('#eventTitle').dispatchEvent(new Event('input')); });
+  $('#eventTitle').addEventListener('input', () => { if (document.activeElement !== $('#ownTitle')) $('#ownTitle').value = $('#eventTitle').value; });
   $('#fontStyle').addEventListener('change', () => { state.font = $('#fontStyle').value; schedulePreview(); scheduleSave(); });
   $('#qrPlacement').addEventListener('change', () => { updatePrompt(); schedulePreview(); scheduleSave(); });
   $('#occasion').addEventListener('change', () => { state.variant = 0; suggestTexts(); schedulePreview(); scheduleSave(); });
@@ -305,7 +307,9 @@
     $('#bookingLink').href = `${dash}&buchen=1`;
     if (event.priceCents) $('#priceLabel').textContent = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(event.priceCents / 100);
     // Felder starten leer mit grauen Beispielen; nur selbst gespeicherte Eingaben werden angezeigt
-    $('#eventTitle').value = event.designSaved ? (design.title || '') : '';
+    $('#eventTitle').value = event.designSaved || design.titleCustom ? (design.title || '') : '';
+    // Eigenes Design: eigenes Namensfeld, das in denselben Titel schreibt
+    $('#ownTitle').value = $('#eventTitle').value || (design.title || event.title || '');
     $('#occasion').value = design.occasion || 'other';
     state.font = fonts[design.font] ? design.font : 'palatino'; $('#fontStyle').value = state.font;
     $(`input[name="designMode"][value="${design.customArtwork ? 'own' : 'template'}"]`).checked = true;

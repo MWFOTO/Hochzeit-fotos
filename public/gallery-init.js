@@ -38,11 +38,17 @@
 
       // neueste zuerst anzeigen
       [...photos].reverse().forEach((photo) => {
+        // Jedes Foto im Rahmen; die leichte Neigung hängt am Foto, damit sie beim Aktualisieren gleich bleibt
+        const frame = document.createElement('figure');
+        frame.className = 'fs-photo';
+        let hash = 0; for (const ch of String(photo.id)) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+        frame.style.setProperty('--tilt', `${((Math.abs(hash) % 7) - 3) * 0.6}deg`);
         const img = document.createElement('img');
         img.src = photo.thumbUrl || photo.url; img.alt = 'Geteiltes Veranstaltungsfoto'; img.tabIndex = 0; img.setAttribute('role','button'); img.setAttribute('aria-label','Foto groß ansehen'); img.onkeydown = e => {if(e.key==='Enter' || e.key===' '){e.preventDefault();openLightbox(photo);}};
         img.loading = 'lazy';
         img.addEventListener('click', () => openLightbox(photo));
-        grid.appendChild(img);
+        frame.appendChild(img);
+        grid.appendChild(frame);
       });
     }
 

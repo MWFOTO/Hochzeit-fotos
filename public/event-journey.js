@@ -126,7 +126,7 @@
         action: function () { return linkBtn('Design öffnen', path + '/design', 'fs-btn--primary fs-btn--small'); },
         again: function () { return linkBtn('Design ändern', path + '/design', 'fs-btn--ghost fs-btn--small'); },
         extra: function () { return btn('QR-Code ansehen', 'fs-btn--ghost fs-btn--small', function () { openTab(card, 2); }); } },
-      { title: 'Extras für eure Gäste', hint: 'Gästebuch, Fotoaufgaben' + (event.videoAvailable ? ' und Videogrüße' : '') + ' ein- oder ausschalten.',
+      { title: 'Extras für eure Gäste', hint: 'Hintergrundfoto und Bilderrahmen fürs Album, dazu Gästebuch, Fotoaufgaben' + (event.videoAvailable ? ' und Videogrüße' : '') + '.',
         done: Number(event.extras_saved) === 1,
         action: function () { return linkBtn('Extras auswählen', path + '/extras', 'fs-btn--primary fs-btn--small'); },
         again: function () { return linkBtn('Extras ändern', path + '/extras', 'fs-btn--ghost fs-btn--small'); } },

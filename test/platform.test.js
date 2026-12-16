@@ -266,6 +266,26 @@ test('Extras station: switches for guestbook, photo tasks and video greetings',a
   const on=await request('/api/event/birthday/extras',{method:'PATCH',user,body:{guestbook:true,photoTasks:true,guestbookModeration:true}});
   assert.equal(on.data.guestbook.enabled,true);assert.equal(on.data.photoTasks.enabled,true);assert.equal(on.data.guestbook.moderation,true);
 });
+test('Guest page: album name, gallery frame and background photo',async()=>{
+  const sharp=require('sharp');
+  const bad=await request('/api/event/birthday/extras',{method:'PATCH',user,body:{title:'   '}});assert.equal(bad.status,400);
+  assert.equal((await request('/api/event/birthday/extras',{method:'PATCH',user,body:{frame:'gold'}})).status,400);
+  assert.equal((await request('/api/event/birthday/extras',{method:'PATCH',user:other,body:{title:'Fremd'}})).status,404);
+  const named=await request('/api/event/birthday/extras',{method:'PATCH',user,body:{title:'Marcel & Hans\nwir werden endlich erwachsen',frame:'gallery'}});
+  assert.equal(named.status,200);assert.equal(named.data.page.title,'Marcel & Hans\nwir werden endlich erwachsen');assert.equal(named.data.page.frame,'gallery');assert.equal(named.data.page.hasBackground,false);
+  const events=(await request('/api/events',{user})).data.events;assert.equal(events.find(e=>e.id==='birthday').title,'Marcel & Hans – wir werden endlich erwachsen');
+  const info=(await request(`/api/event/birthday/info?token=${token}`,{guest:guestA})).data;assert.equal(info.design.frame,'gallery');assert.equal(info.design.hasBackground,false);
+  assert.equal((await request(`/api/event/birthday/design-background?token=${token}`,{guest:guestA})).status,404);
+  const image=await sharp({create:{width:40,height:30,channels:3,background:'#336699'}}).jpeg().toBuffer();
+  const form=new FormData();form.append('background',new Blob([image],{type:'image/jpeg'}),'bg.jpg');
+  assert.equal((await request('/api/event/birthday/design-background',{method:'POST',user:other,form})).status,404);
+  const form2=new FormData();form2.append('background',new Blob([image],{type:'image/jpeg'}),'bg.jpg');
+  const uploaded=await request('/api/event/birthday/design-background',{method:'POST',user,form:form2});assert.equal(uploaded.status,200);assert.equal(uploaded.data.page.hasBackground,true);
+  assert.equal((await request(`/api/event/birthday/design-background?token=${token}`,{guest:guestA})).status,200);
+  const removed=await request('/api/event/birthday/design-background',{method:'DELETE',user});assert.equal(removed.status,200);assert.equal(removed.data.page.hasBackground,false);
+  assert.equal((await request(`/api/event/birthday/design-background?token=${token}`,{guest:guestA})).status,404);
+  await request('/api/event/birthday/extras',{method:'PATCH',user,body:{frame:'polaroid'}});
+});
 test('Guestbook moderation, shared approved notes, ownership and feature pages',async()=>{
   assert.equal((await request(`/event/birthday/games?token=${token}`,{guest:guestA})).status,200);
   assert.equal((await request(`/event/birthday/guestbook?token=${token}`,{guest:guestA})).status,200);

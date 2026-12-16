@@ -135,3 +135,10 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Die Bestellmail enthält zusätzlich die einseitige FinalSnap-Checkliste für Veranstalter mit DJ-Ansage, QR-Tipps und Hinweisen zur Trauung. Der Versandtest vergleicht den Anhang mit der PDF-Datei.
 - Nachtrag auf Matthias’ Wunsch (codex/checkliste-design): PDF mit Original-Logo, violettem Blitz, fliederfarbenem Hintergrund und gelben Akzenten. Alle 56 Tests bestanden.
 - Matthias wünscht einen persönlichen Einstieg in der Bestellmail (codex/persoenlicher-gruss). Gruß, gemeinsames erstes Foto und Hinweis auf die PDF stehen vor den Buchungsdetails in HTML und Klartext.
+
+### 16.12.2026 · Claude · Branch `claude/gaesteseite-neu`
+- Fehler (Hinweis Matthias): Der Name ließ sich nicht ändern. Bei „Eigenes Design“ war das Namensfeld des Editors ausgeblendet, sonst gab es keins. Neu: „Name im Album“ auf der Extras-Seite (`PATCH /extras {title}`, bis 3 Zeilen, setzt `design.title`, `titleCustom` und `events.title`) und Schritt 4 „Name auf der Gästeseite“ im Editor-Modus „Eigenes Design“. Speichern im Editor aktualisiert jetzt auch `events.title`. Ein leeres Editorfeld überschreibt keinen Namen aus den Extras.
+- Gästeseite neu: Glas-Karten für Willkommen und Galeriekopf, farbiges Leuchten im Hintergrund, Motto-Zeile kleiner unter dem Namen. Die Galerie ist jetzt eine zentrierte Fotowand mit Rahmen in drei Stilen: `polaroid` (Standard), `gallery` (dunkler Rahmen mit Passepartout), `none`. Die leichte Neigung hängt an der Foto-ID.
+- Hintergrundfoto: `GET/POST/DELETE /api/event/:id/design-background` (Feld `background`, max. 8 MB, gespeichert wie das Titelmotiv). Es liegt mit 42 % Deckkraft hinter Upload- und Galerie-Seite. `publicDesign` liefert `hasBackground`, `frame` und `titleCustom`.
+- Die Einblend-Animation auf `.fs-welcome` ist entfernt, weil der Inhalt zusammen mit `backdrop-filter` blass blieb.
+- Tests 57/57 grün (neuer Test für Name, Rahmen und Hintergrund). Durchlauf im Browser am Desktop und mobil.

@@ -87,6 +87,21 @@
     }
     if (design.accent) applyAccent(design.accent);
 
+    // Gästeseite: Bilderrahmen der Galerie und optional ein zartes Hintergrundfoto
+    var frame = ['polaroid', 'gallery', 'none'].indexOf(design.frame) > -1 ? design.frame : 'polaroid';
+    document.body.classList.remove('fs-frame-polaroid', 'fs-frame-gallery', 'fs-frame-none');
+    document.body.classList.add('fs-frame-' + frame);
+    if (design.hasBackground && typeof window.guestUrl === 'function' && !$('fs-backdrop')) {
+      var backdrop = document.createElement('div');
+      backdrop.className = 'fs-backdrop'; backdrop.id = 'fs-backdrop'; backdrop.setAttribute('aria-hidden', 'true');
+      var bgImg = document.createElement('img');
+      bgImg.alt = '';
+      bgImg.addEventListener('load', function () { document.body.classList.add('fs-has-backdrop'); }, { once: true });
+      bgImg.src = window.guestUrl('/api/event/' + encodeURIComponent(eventId) + '/design-background');
+      backdrop.append(bgImg);
+      document.body.prepend(backdrop);
+    }
+
     var hero = $('fs-hero-img');
     if (hero && design.hasCover && typeof window.guestUrl === 'function') {
       hero.addEventListener('load', function () { hero.hidden = false; }, { once: true });
