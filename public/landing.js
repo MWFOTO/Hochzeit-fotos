@@ -21,7 +21,7 @@ fetch('/api/plans').then(response => response.json()).then(plans => {
         details.textContent = `Keine feste Fotoanzahl · bis zu ${plan.storageLimitGB.toLocaleString('de-DE', {maximumFractionDigits:1})} GB Fotospeicher`;
         const features = document.createElement('ul');
         features.className = 'plan-features';
-        for (const feature of ['QR-Code, Gästebuch und über 100 Fotoaufgaben zur Auswahl', 'Gemeinsames Album oder private Gästegalerien – ihr entscheidet', 'Live-Diashow und Downloads']) {
+        for (const feature of ['QR-Code, Gästebuch und über 100 Fotoaufgaben zur Auswahl', 'Videogrüße eurer Gäste – bis 30 Sekunden, ohne App', 'Gemeinsames Album oder private Gästegalerien – ihr entscheidet', 'Live-Diashow und Downloads']) {
           const item = document.createElement('li');
           item.textContent = feature;
           features.append(item);
