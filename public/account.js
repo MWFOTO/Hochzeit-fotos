@@ -40,7 +40,7 @@
       document.getElementById('auth-description').textContent='Mit deinem Konto legst du Veranstaltungen an, erhältst den QR-Code und verwaltest alle Fotos.';
       document.getElementById('password-hint').hidden=false;
       document.getElementById('confirm-label').hidden=false;confirmation.required=true;
-      password.autocomplete='new-password';
+      password.autocomplete='new-password';password.placeholder='Mindestens 12 Zeichen';
       document.getElementById('auth-submit').textContent='Konto erstellen & Event anlegen';
       const switcher=document.getElementById('auth-switch');switcher.replaceChildren(document.createTextNode('Schon ein Konto? '));const a=document.createElement('a');a.href=selectedPlan==='event'?`/login?plan=${encodeURIComponent(selectedPlan)}`:'/login';a.textContent='Anmelden';switcher.append(a);
     }

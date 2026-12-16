@@ -46,6 +46,7 @@
   function renderPage(page) {
     if (document.activeElement !== $('#albumName')) $('#albumName').value = page.title || '';
     for (const radio of document.querySelectorAll('input[name=frame]')) radio.checked = radio.value === page.frame;
+    $('#sharedGallery').checked = !!page.sharedGallery;
     if (shownBackground !== page.hasBackground) {
       shownBackground = page.hasBackground;
       $('#bgImage').hidden = !page.hasBackground; $('#bgEmpty').hidden = page.hasBackground;
@@ -95,6 +96,7 @@
 
   $('#guestbookOn').addEventListener('change', e => save({ guestbook: e.target.checked }, e.target));
   $('#guestbookModeration').addEventListener('change', e => save({ guestbookModeration: e.target.checked }, e.target));
+  $('#sharedGallery').addEventListener('change', e => save({ sharedGallery: e.target.checked }, e.target));
   $('#tasksOn').addEventListener('change', e => save({ photoTasks: e.target.checked }, e.target));
   $('#videoOn').addEventListener('change', e => save({ videoGreetings: e.target.checked }, e.target));
   // Name: speichert kurz nach dem Tippen

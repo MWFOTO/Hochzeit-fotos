@@ -52,3 +52,4 @@
 .ex-frame__demo--gallery { padding: 7px; background: #f3efe6; border: 3px solid #23201c; box-shadow: 0 6px 14px #0006; }
 .ex-frame__demo--none i { border-radius: 10px; box-shadow: 0 6px 14px #0006; }
 @media (max-width: 480px) { .ex-frame strong { font-size: 13px; } .ex-frame__demo { width: 52px; height: 52px; } }
+.ex-row--shared { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line, rgba(255,255,255,.1)); }

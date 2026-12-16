@@ -45,6 +45,13 @@ const MAX_UPLOAD_FILE_BYTES = 50*1024*1024;
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const random = () => crypto.randomBytes(32).toString('hex');
 const fail = (res, status, error) => res.status(status).json({error});
+// Wer eine Album-Adresse im Browser öffnet, bekommt statt rohem JSON eine freundliche Seite
+const htmlEscape = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const wantsPage = req => req.method === 'GET' && !req.path.startsWith('/api/') && !req.path.startsWith('/uploads/') && req.accepts(['html','json']) === 'html';
+function friendlyPage(res, status, title, text, actions = []) {
+  const buttons = actions.map(([label, href, primary]) => `<a class="fs-btn ${primary ? 'fs-btn--primary' : 'fs-btn--secondary'} fs-btn--block" href="${htmlEscape(href)}">${htmlEscape(label)}</a>`).join('');
+  res.status(status).type('html').send(`<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${htmlEscape(title)} · FinalSnap</title><link rel="stylesheet" href="/fs-design.css"></head><body class="fs-page"><header class="site-header fs-header"><a class="brand fs-logo" href="/" aria-label="FinalSnap Startseite"><img src="/finalsnap-logo.webp" alt="FinalSnap" width="64" height="38"></a></header><main class="fs-welcome fs-notice-page"><h1 class="fs-title">${htmlEscape(title)}</h1><p class="fs-lead">${htmlEscape(text)}</p><div class="fs-actions">${buttons}</div></main></body></html>`);
+}
 const wrap = fn => (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next);
 const berlinParts = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function berlinMidnight(date) {
@@ -415,7 +422,7 @@ function createApp(options = {}) {
     const encoded=await passwordHash(password);
     const user={id:crypto.randomUUID(),email};
     try {db.prepare('INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)').run(user.id,email,encoded,Date.now());}
-    catch(err) {if(err.code==='SQLITE_CONSTRAINT_UNIQUE') return fail(res,409,'Registrierung nicht möglich. Bitte anmelden.'); throw err;}
+    catch(err) {if(err.code==='SQLITE_CONSTRAINT_UNIQUE') return fail(res,409,'Mit dieser E-Mail gibt es schon ein Konto. Bitte melde dich an – falls du dein Passwort nicht mehr weißt, kannst du es zurücksetzen.'); throw err;}
     if(mailer){const token=random();db.prepare('INSERT INTO email_verifications VALUES (?,?,?)').run(hash(token),user.id,Date.now()+86400000);
       try{await mailer({to:email,subject:'Willkommen bei FinalSnap – bestätige deine E-Mail',text:`Dein Konto ist erstellt.\nBestätige deine E-Mail-Adresse: ${baseUrl.origin}/verify-email#${token}\nDer Link gilt 24 Stunden.\nDein Veranstalterkonto: ${baseUrl.origin}/dashboard\nFalls du kein Konto erstellt hast, ignoriere diese Nachricht.`});}
       catch{db.prepare('DELETE FROM email_verifications WHERE token_hash=?').run(hash(token));console.error('Registrierungs-E-Mail konnte nicht zugestellt werden.');}}
@@ -761,10 +768,17 @@ function createApp(options = {}) {
   });
   function access(req,res,next) {
     const e=lookup(req.params.eventId);
-    if(!readable(e)) return fail(res,402,'Album und Downloadzeitraum sind abgelaufen.');
+    if(!e) return wantsPage(req)
+      ? friendlyPage(res,404,'Dieses Album gibt es nicht','Bitte prüft die Adresse oder scannt den QR-Code auf der Karte noch einmal.',[['Zur Startseite','/',true]])
+      : fail(res,404,'Album nicht gefunden.');
+    if(!readable(e)) return wantsPage(req)
+      ? friendlyPage(res,402,'Dieses Album ist nicht mehr verfügbar','Der Zeitraum für Uploads und Downloads ist abgelaufen.',[['Ich bin Gastgeber – anmelden',`/login?event=${encodeURIComponent(e.id)}`,true]])
+      : fail(res,402,'Album und Downloadzeitraum sind abgelaufen.');
     if(!own(req,e)) {
       const token=req.query.token || req.headers['x-event-token'];
-      if(typeof token!=='string' || !e.guest_token || Buffer.byteLength(token)!==Buffer.byteLength(e.guest_token) || !crypto.timingSafeEqual(Buffer.from(token),Buffer.from(e.guest_token))) return fail(res,403,'Gültiger Veranstaltungslink erforderlich.');
+      if(typeof token!=='string' || !e.guest_token || Buffer.byteLength(token)!==Buffer.byteLength(e.guest_token) || !crypto.timingSafeEqual(Buffer.from(token),Buffer.from(e.guest_token))) return wantsPage(req)
+        ? friendlyPage(res,403,'Bitte den QR-Code scannen','Dieser Link ist nicht vollständig. Scannt den QR-Code auf der Karte oder nutzt den Album-Link, den euch die Gastgeber geschickt haben.',[['Ich bin Gastgeber – anmelden',`/login?event=${encodeURIComponent(e.id)}`,true]])
+        : fail(res,403,'Gültiger Veranstaltungslink erforderlich.');
       const cookieName=`finalsnap_guest_${e.id}`;
       const escapedName=cookieName.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
       const match=new RegExp(`(?:^|;\\s*)${escapedName}=([a-f0-9]{64})(?:;|$)`).exec(req.headers.cookie||'');
@@ -971,7 +985,7 @@ function createApp(options = {}) {
     const count=(table)=>db.prepare(`SELECT COUNT(*) count FROM ${table} WHERE event_id=?`).get(e.id).count;
     const design=publicDesign(e);
     return {event:{id:e.id,title:e.title,guestUrl:`/event/${encodeURIComponent(e.id)}?token=${encodeURIComponent(e.guest_token||'')}`},saved:!!e.extras_saved,readOnly:!active(e),
-      page:{title:design.title,frame:design.frame,hasBackground:design.hasBackground},
+      page:{title:design.title,frame:design.frame,hasBackground:design.hasBackground,sharedGallery:!!e.guests_see_all},
       guestbook:{enabled:!!e.guestbook_enabled,moderation:!!e.guestbook_moderation,entries:count('guestbook_entries')},
       photoTasks:{enabled:!!e.photo_tasks_enabled,count:taskCount,custom:!!saved},
       video:{available:videoAvailable,enabled:videoAvailable&&!!e.video_greetings_enabled,count:videoAvailable?count('video_greetings'):0}};
@@ -995,6 +1009,7 @@ function createApp(options = {}) {
     }
     if(typeof req.body.guestbook==='boolean')updates.push(['guestbook_enabled',req.body.guestbook?1:0]);
     if(typeof req.body.guestbookModeration==='boolean')updates.push(['guestbook_moderation',req.body.guestbookModeration?1:0]);
+    if(typeof req.body.sharedGallery==='boolean')updates.push(['guests_see_all',req.body.sharedGallery?1:0]);
     if(typeof req.body.photoTasks==='boolean')updates.push(['photo_tasks_enabled',req.body.photoTasks?1:0]);
     if(videoAvailable&&typeof req.body.videoGreetings==='boolean')updates.push(['video_greetings_enabled',req.body.videoGreetings?1:0]);
     for(const [column,value] of updates)db.prepare(`UPDATE events SET ${column}=? WHERE id=?`).run(value,req.event.id);
@@ -1190,7 +1205,7 @@ function createApp(options = {}) {
     const photoCount=canManage
       ? db.prepare('SELECT COUNT(*) count FROM photos WHERE event_id=?').get(req.event.id).count
       : db.prepare('SELECT COUNT(*) count FROM photos WHERE event_id=? AND uploader_token_hash=?').get(req.event.id,req.guestTokenHash).count;
-    res.json({title:req.event.title,eventDate:req.event.event_date,startsAt:startAt(req.event),expiresAt:req.event.event_date?retentionUntil(req.event):req.event.expires_at,retentionUntil:retentionUntil(req.event),readOnly:!active(req.event),moderation:!!req.event.moderation,guestbookModeration:!!req.event.guestbook_moderation,videoGreetings:videoAvailable&&!!req.event.video_greetings_enabled,guestbook:!!req.event.guestbook_enabled,photoTasks:!!req.event.photo_tasks_enabled,trial:req.event.status==='trial',preEventTest:req.event.status==='paid'&&startAt(req.event)>Date.now(),testMode:testMode(req.event),photoCount,photoLimit:eventPhotoLimit(req.event,cfg),storageBytes:Number(db.prepare('SELECT COALESCE(SUM(bytes),0) bytes FROM photos WHERE event_id=?').get(req.event.id).bytes),storageLimitBytes:eventStorageLimit(req.event,cfg),pilot:req.event.status==='pilot',canManage,design:publicDesign(req.event)});
+    res.json({title:req.event.title,eventDate:req.event.event_date,startsAt:startAt(req.event),expiresAt:req.event.event_date?retentionUntil(req.event):req.event.expires_at,retentionUntil:retentionUntil(req.event),readOnly:!active(req.event),moderation:!!req.event.moderation,guestbookModeration:!!req.event.guestbook_moderation,videoGreetings:videoAvailable&&!!req.event.video_greetings_enabled,guestbook:!!req.event.guestbook_enabled,photoTasks:!!req.event.photo_tasks_enabled,sharedGallery:!!req.event.guests_see_all,trial:req.event.status==='trial',preEventTest:req.event.status==='paid'&&startAt(req.event)>Date.now(),testMode:testMode(req.event),photoCount,photoLimit:eventPhotoLimit(req.event,cfg),storageBytes:Number(db.prepare('SELECT COALESCE(SUM(bytes),0) bytes FROM photos WHERE event_id=?').get(req.event.id).bytes),storageLimitBytes:eventStorageLimit(req.event,cfg),pilot:req.event.status==='pilot',canManage,design:publicDesign(req.event)});
   });
   app.get('/api/event/:eventId/guestbook',access,(req,res)=>{
     if(!req.event.guestbook_enabled&&!own(req,req.event))return fail(res,404,'Das Gästebuch ist für diese Feier ausgeschaltet.');
@@ -1218,16 +1233,20 @@ function createApp(options = {}) {
     const result=db.prepare('DELETE FROM guestbook_entries WHERE id=? AND event_id=?').run(req.params.entryId,req.event.id);
     if(!result.changes)return fail(res,404,'Eintrag nicht gefunden.');res.json({success:true});
   });
+  // Gäste sehen ihre eigenen Fotos – oder alle freigegebenen, wenn die Gastgeber die gemeinsame Galerie eingeschaltet haben
+  const guestPhotos=req=>req.event.guests_see_all
+    ? db.prepare('SELECT * FROM photos WHERE event_id=? AND approved=1 ORDER BY created_at,id').all(req.event.id)
+    : db.prepare('SELECT * FROM photos WHERE event_id=? AND approved=1 AND uploader_token_hash=? ORDER BY created_at,id').all(req.event.id,req.guestTokenHash);
   app.get('/api/event/:eventId/photos',access,(req,res)=>{
     const admin=own(req,req.event)&&req.query.manage==='1';
     const photos=own(req,req.event)
       ? db.prepare(`SELECT * FROM photos WHERE event_id=? ${admin?'':'AND approved=1'} ORDER BY created_at,id`).all(req.event.id)
-      : db.prepare('SELECT * FROM photos WHERE event_id=? AND approved=1 AND uploader_token_hash=? ORDER BY created_at,id').all(req.event.id,req.guestTokenHash);
+      : guestPhotos(req);
     res.json({photos:photos.map(p=>({id:p.id,url:photoUrl(req,p),thumbUrl:photoUrl(req,p,'thumb'),downloadUrl:photoUrl(req,p,'original'),timestamp:p.created_at,approved:!!p.approved})),serverTime:Date.now()});
   });
   app.get('/uploads/:eventId/:filename',access,wrap(async(req,res)=>{
     const p=db.prepare('SELECT * FROM photos WHERE event_id=? AND filename=?').get(req.event.id,req.params.filename);
-    if(!p || (!own(req,req.event)&&(!p.approved||p.uploader_token_hash!==req.guestTokenHash))) return fail(res,404,'Foto nicht gefunden.');
+    if(!p || (!own(req,req.event)&&(!p.approved||(!req.event.guests_see_all&&p.uploader_token_hash!==req.guestTokenHash)))) return fail(res,404,'Foto nicht gefunden.');
     const variant=['original','display','thumb'].includes(req.query.variant)?req.query.variant:'display';
     const filename=variant==='original'?(p.original_filename?originalKey(p):p.filename):variant==='thumb'?(p.thumb_filename||p.display_filename||p.filename):(p.display_filename||p.filename);
     const contentType=variant==='original'?(p.original_mime||'image/jpeg'):'image/jpeg';
@@ -1252,8 +1271,10 @@ function createApp(options = {}) {
   app.get('/api/event/:eventId/download',access,wrap(async(req,res)=>{
     const photos=own(req,req.event)
       ? db.prepare('SELECT * FROM photos WHERE event_id=?').all(req.event.id)
-      : db.prepare('SELECT * FROM photos WHERE event_id=? AND approved=1 AND uploader_token_hash=? ORDER BY created_at,id').all(req.event.id,req.guestTokenHash);
-    if(!photos.length) return fail(res,404,'Keine Fotos vorhanden.');
+      : guestPhotos(req);
+    if(!photos.length) return req.accepts(['html','json'])==='html'
+      ? friendlyPage(res,404,'Noch keine Fotos','Sobald Fotos hochgeladen sind, könnt ihr sie hier als ZIP herunterladen.',[['Zurück zur Galerie',`/event/${encodeURIComponent(req.event.id)}/gallery${req.query.token?`?token=${encodeURIComponent(req.query.token)}`:''}`,true]])
+      : fail(res,404,'Keine Fotos vorhanden.');
     res.attachment(`event-${req.event.id}-fotos.zip`);
     const archive=new archiver.ZipArchive({store:true});
     archive.on('error',()=>res.destroy());res.on('close',()=>archive.abort());archive.pipe(res);

@@ -25,7 +25,7 @@
     list.replaceChildren();
     count.textContent = `${data.entries.length} ${data.entries.length === 1 ? 'Eintrag' : 'Einträge'}`;
     if (data.canManage) {
-      const note = el('p', data.moderation ? 'Neue Grüße erscheinen erst nach deiner Freigabe.' : 'Neue Grüße erscheinen direkt im Gästebuch.');
+      const note = el('p', data.moderation ? 'Neue Grüße erscheinen erst nach eurer Freigabe.' : 'Neue Grüße erscheinen direkt im Gästebuch.');
       note.className = 'small'; list.append(note);
     }
     if (!data.entries.length) list.append(el('p', 'Noch keine Einträge. Der erste Gruß ist deiner!'));

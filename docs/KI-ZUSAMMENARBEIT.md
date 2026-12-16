@@ -142,3 +142,13 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Hintergrundfoto: `GET/POST/DELETE /api/event/:id/design-background` (Feld `background`, max. 8 MB, gespeichert wie das Titelmotiv). Es liegt mit 42 % Deckkraft hinter Upload- und Galerie-Seite. `publicDesign` liefert `hasBackground`, `frame` und `titleCustom`.
 - Die Einblend-Animation auf `.fs-welcome` ist entfernt, weil der Inhalt zusammen mit `backdrop-filter` blass blieb.
 - Tests 57/57 grün (neuer Test für Name, Rahmen und Hintergrund). Durchlauf im Browser am Desktop und mobil.
+
+### 16.12.2026 · Claude · Branch `claude/vertrauen-texte` (Paket D aus dem Testbericht)
+- Neuer Schalter in den Extras: „Gäste sehen alle Fotos“ (`events.guests_see_all`, Standard aus). `PATCH /extras {sharedGallery}`. Ist er an, liefern Galerie, Fotodateien und ZIP den Gästen alle freigegebenen Fotos. `info.sharedGallery` steuert die Texte der Gästeseite.
+- Startseite, FAQ, Kartentexte und Fotoaufgaben-Seite versprechen keine gemeinsame Galerie mehr, die es nicht gibt. Der Satz „über 100 Vorschläge“ für einen einzelnen Anlass ist korrigiert, gezählt sind 111 insgesamt.
+- Der Tischkarten-Editor übernimmt den beim Anlegen eingetragenen Namen, statt „Musterveranstaltung“ zu zeigen.
+- Den Testfoto-Hinweis sehen nur noch Gastgeber, Gäste nicht mehr.
+- Album-Adressen ohne Token, unbekannte Alben und abgelaufene Alben zeigen im Browser eine freundliche Seite statt JSON (`friendlyPage`). Die API antwortet weiter mit JSON, unbekannte Alben jetzt mit 404 statt „abgelaufen“.
+- Ein ZIP ohne Fotos zeigt eine freundliche Seite, und der ZIP-Button bleibt ausgeblendet, solange es keine Fotos gibt.
+- Registrieren mit einer vorhandenen E-Mail nennt jetzt den Grund. Das Passwortfeld zeigt beim Registrieren „Mindestens 12 Zeichen“.
+- Tests 58/58 (neu: gemeinsame Galerie und freundliche Seiten).
