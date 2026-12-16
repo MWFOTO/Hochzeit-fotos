@@ -36,8 +36,9 @@
     const info=await res.json();
     let notice=document.getElementById('quota-notice');
     if(!notice){notice=document.createElement('div');notice.id='quota-notice';notice.className='quota-notice';notice.setAttribute('role','status');const parent=document.querySelector('.gallery-header')||document.querySelector('.upload-page');if(parent)parent.append(notice);}
-    if(notice){notice.replaceChildren();notice.hidden=!info.testMode;
-      if(info.testMode){const left=Math.max(0,info.photoLimit-info.photoCount);const text=document.createElement('p');text.textContent=left===0?(info.preEventTest?'Die 25 Testfotos sind genutzt. Das 25-GB-Paket startet am Veranstaltungsdatum.':'Die 25 kostenlosen Testfotos sind genutzt. Buche das Album im Veranstalterkonto.'):(info.preEventTest?`Vorabtest: noch ${left} ${left===1?'Foto':'Fotos'} bis zum Veranstaltungsdatum.`:`Noch ${left} kostenlose ${left===1?'Testfoto':'Testfotos'} verfügbar.`);notice.append(text);
+    if(notice){notice.replaceChildren();notice.hidden=!info.testMode||!info.canManage;
+      // Testkontingent ist Sache der Gastgeber – Gäste sehen den Hinweis nicht
+      if(info.testMode&&info.canManage){const left=Math.max(0,info.photoLimit-info.photoCount);const text=document.createElement('p');text.textContent=left===0?(info.preEventTest?'Die 25 Testfotos sind genutzt. Das 25-GB-Paket startet am Veranstaltungsdatum.':'Die 25 kostenlosen Testfotos sind genutzt. Buche das Album im Veranstalterkonto.'):(info.preEventTest?`Vorabtest: noch ${left} ${left===1?'Foto':'Fotos'} bis zum Veranstaltungsdatum.`:`Noch ${left} kostenlose ${left===1?'Testfoto':'Testfotos'} verfügbar.`);notice.append(text);
         if(info.trial&&left<=5){notice.classList.add('quota-near');const a=document.createElement('a');a.className='button primary';a.textContent=info.canManage?'Album buchen':'Veranstalter? Album buchen';a.href=info.canManage?`/dashboard?event=${encodeURIComponent(eventId)}`:`/login?event=${encodeURIComponent(eventId)}`;notice.append(a);if(!info.canManage){const hint=document.createElement('p');hint.textContent='Gäste zahlen nichts. Das Album wird im Veranstalterkonto gebucht.';notice.append(hint);}}
       }
     }
@@ -74,20 +75,22 @@
       if (subtitle) subtitle.textContent = info.readOnly
         ? `Der Albumzeitraum ist beendet. Fotos bleiben bis ${new Date(info.retentionUntil).toLocaleDateString('de-DE')} abrufbar.`
         : info.canManage
-          ? 'Verwalte alle Fotos eurer Feier. Gäste sehen auf ihrem eigenen Gerät nur die Fotos, die sie selbst hochgeladen haben.'
-          : info.moderation
-            ? 'Teile deine schönsten Momente. Deine Fotos erscheinen nach Freigabe in deiner Galerie.'
-            : 'Teile deine schönsten Momente. Deine Fotos erscheinen in der Galerie auf diesem Gerät.';
+          ? (info.sharedGallery?'Verwalte alle Fotos eurer Feier. Eure Gäste sehen alle freigegebenen Fotos.':'Verwalte alle Fotos eurer Feier. Gäste sehen auf ihrem eigenen Gerät nur die Fotos, die sie selbst hochgeladen haben.')
+          : info.sharedGallery
+            ? (info.moderation?'Teile deine schönsten Momente. Nach der Freigabe sehen alle Gäste deine Fotos im Album.':'Teile deine schönsten Momente. Alle Gäste sehen deine Fotos im gemeinsamen Album.')
+            : info.moderation
+              ? 'Teile deine schönsten Momente. Deine Fotos erscheinen nach Freigabe in deiner Galerie.'
+              : 'Teile deine schönsten Momente. Deine Fotos erscheinen in der Galerie auf diesem Gerät.';
       const galleryHeading=document.querySelector('.gallery-header .eyebrow');
-      if(galleryHeading)galleryHeading.textContent=info.canManage?'ALLE MOMENTE EURER FEIER':'DEINE FOTOS AUF DIESEM GERÄT';
+      if(galleryHeading)galleryHeading.textContent=info.canManage||info.sharedGallery?'ALLE MOMENTE EURER FEIER':'DEINE FOTOS AUF DIESEM GERÄT';
       const galleryDescription=document.querySelector('.gallery-header > p');
       if(galleryDescription)galleryDescription.textContent=info.readOnly
         ? `Downloadphase: Fotos sind bis ${new Date(info.retentionUntil).toLocaleDateString('de-DE')} abrufbar. Neue Uploads sind geschlossen.`
-        : info.canManage?'Verwalte alle Fotos eurer Feier. Gäste sehen jeweils ihre eigenen Uploads.':'Hier siehst du die Fotos, die du mit diesem Browser hochgeladen hast.';
+        : info.canManage?(info.sharedGallery?'Verwalte alle Fotos eurer Feier. Eure Gäste sehen alle freigegebenen Fotos.':'Verwalte alle Fotos eurer Feier. Gäste sehen jeweils ihre eigenen Uploads.'):info.sharedGallery?'Alle Fotos der Feier an einem Ort.':'Hier siehst du die Fotos, die du mit diesem Browser hochgeladen hast.';
       const emptyMessage=document.getElementById('empty-msg');
-      if(emptyMessage)emptyMessage.textContent=info.canManage?'Noch keine Fotos vorhanden.':'Du hast mit diesem Browser noch keine Fotos hochgeladen.';
+      if(emptyMessage)emptyMessage.textContent=info.canManage||info.sharedGallery?'Noch keine Fotos vorhanden.':'Du hast mit diesem Browser noch keine Fotos hochgeladen.';
       const downloadButton=document.getElementById('download-all-btn');
-      if(downloadButton)downloadButton.textContent=info.canManage?'Alle Fotos als ZIP herunterladen':'Meine Fotos als ZIP herunterladen';
+      if(downloadButton)downloadButton.textContent=info.canManage||info.sharedGallery?'Alle Fotos als ZIP herunterladen':'Meine Fotos als ZIP herunterladen';
       const videoGreetingsLink=document.getElementById('video-greetings-link');
       if(videoGreetingsLink){
         videoGreetingsLink.hidden=!info.videoGreetings||info.readOnly;

@@ -228,7 +228,7 @@
     var framed = !!FRAMED[d.template];
     var regionTop = P.y + P.h * (t.regionTop || .1), regionBottom = P.y + P.h * (d.template === 'klassik' ? .9 : .92);
     var kicker = String(back ? (d.backKicker || 'TEILT EURE MOMENTE') : (d.kicker || d.occasionLabel || '')).toUpperCase();
-    var invite = back ? (d.backInvite || 'Scannen, Fotos teilen und feiern.') : (d.invite || 'Macht mit und ladet eure Fotos in unser gemeinsames Album.');
+    var invite = back ? (d.backInvite || 'Scannen, Fotos teilen und feiern.') : (d.invite || 'Macht mit und ladet eure Fotos in unser Album.');
     var kSize = 2.3 * u, tSize = (P.w / P.h > .8 ? 7 : 8) * u * (t.titleScale || 1) * (t.compact ? .85 : 1), dSize = 2 * u, iSize = 3.1 * u, cSize = 2 * u;
     var titleFont = (t.italicTitle ? 'italic ' : '') + (t.titleWeight || 500) + ' ' + tSize + 'px ' + d.fontFamily;
     // Titel: erste Zeile groß, weitere Zeilen (z. B. ein Motto) etwas kleiner

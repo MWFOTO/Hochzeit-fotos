@@ -35,6 +35,7 @@
       document.getElementById('photo-count').textContent = `${photos.length} ${photos.length === 1 ? 'Foto' : 'Fotos'} · Wird automatisch aktualisiert`;
       grid.innerHTML = '';
       emptyMsg.style.display = photos.length === 0 ? 'block' : 'none';
+      downloadAllBtn.style.display = photos.length === 0 ? 'none' : ''; // ZIP ohne Fotos wäre leer
 
       // neueste zuerst anzeigen
       [...photos].reverse().forEach((photo) => {

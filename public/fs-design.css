@@ -627,3 +627,4 @@ body.fs-page::before {
 .fs-has-backdrop .fs-backdrop img { opacity: .42; }
 /* Glas-Effekt und Einblend-Animation vertragen sich nicht in allen Browsern (Inhalt blieb blass) */
 .fs-page .fs-welcome { animation: none; }
+.fs-notice-page { margin-top: 12vh; }

@@ -286,6 +286,22 @@ test('Guest page: album name, gallery frame and background photo',async()=>{
   assert.equal((await request(`/api/event/birthday/design-background?token=${token}`,{guest:guestA})).status,404);
   await request('/api/event/birthday/extras',{method:'PATCH',user,body:{frame:'polaroid'}});
 });
+test('Shared gallery switch and friendly album pages',async()=>{
+  const approved=(await request('/api/event/birthday/photos',{user})).data.photos.length;
+  const mine=(await request(`/api/event/birthday/photos?token=${token}`,{guest:guestB})).data.photos.length;
+  assert.ok(mine<=approved);
+  assert.equal((await request('/api/event/birthday/extras',{method:'PATCH',user:other,body:{sharedGallery:true}})).status,404);
+  const on=await request('/api/event/birthday/extras',{method:'PATCH',user,body:{sharedGallery:true}});assert.equal(on.status,200);assert.equal(on.data.page.sharedGallery,true);
+  assert.equal((await request(`/api/event/birthday/info?token=${token}`,{guest:guestB})).data.sharedGallery,true);
+  const shared=(await request(`/api/event/birthday/photos?token=${token}`,{guest:guestB})).data.photos;assert.equal(shared.length,approved);
+  if(shared.length)assert.equal((await request(new URL(shared[0].thumbUrl,origin).pathname+new URL(shared[0].thumbUrl,origin).search+(shared[0].thumbUrl.includes('token=')?'':`${shared[0].thumbUrl.includes('?')?'&':'?'}token=${token}`),{guest:guestB})).status,200);
+  const off=await request('/api/event/birthday/extras',{method:'PATCH',user,body:{sharedGallery:false}});assert.equal(off.data.page.sharedGallery,false);
+  assert.equal((await request(`/api/event/birthday/photos?token=${token}`,{guest:guestB})).data.photos.length,mine);
+  const html={Accept:'text/html'};
+  const noToken=await request('/event/birthday',{headers:html});assert.equal(noToken.status,403);assert.match(Buffer.from(noToken.data).toString(),/QR-Code/);
+  const missing=await request('/event/gibt-es-nicht-xyz',{headers:html});assert.equal(missing.status,404);assert.match(Buffer.from(missing.data).toString(),/gibt es nicht/);
+  assert.equal((await request('/api/event/gibt-es-nicht-xyz/info')).status,404);
+});
 test('Guestbook moderation, shared approved notes, ownership and feature pages',async()=>{
   assert.equal((await request(`/event/birthday/games?token=${token}`,{guest:guestA})).status,200);
   assert.equal((await request(`/event/birthday/guestbook?token=${token}`,{guest:guestA})).status,200);

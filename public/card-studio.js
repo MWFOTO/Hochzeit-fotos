@@ -49,11 +49,11 @@
   var BACK = {
     ihr: {
       kicker: ['TEILT EURE MOMENTE', 'FOTOS ERWÜNSCHT', 'GEMEINSAM ERINNERN', 'EURE SICHT AUF DEN TAG'],
-      invite: ['Ohne App und ohne Anmeldung – in Sekunden hochgeladen.', 'Alle Fotos landen in einem gemeinsamen Album, das ihr auch selbst ansehen könnt.', 'Eure Fotos werden in voller Qualität gespeichert. Danke fürs Teilen!', 'Der Code funktioniert die ganze Feier über. Teilt, so oft ihr wollt.']
+      invite: ['Ohne App und ohne Anmeldung – in Sekunden hochgeladen.', 'Alle Fotos landen an einem Ort – in voller Qualität und ganz ohne App.', 'Eure Fotos werden in voller Qualität gespeichert. Danke fürs Teilen!', 'Der Code funktioniert die ganze Feier über. Teilt, so oft ihr wollt.']
     },
     du: {
       kicker: ['TEILE DEINE MOMENTE', 'FOTOS ERWÜNSCHT', 'GEMEINSAM ERINNERN', 'DEINE SICHT AUF DEN TAG'],
-      invite: ['Ohne App und ohne Anmeldung – in Sekunden hochgeladen.', 'Alle Fotos landen in einem gemeinsamen Album, das du auch selbst ansehen kannst.', 'Deine Fotos werden in voller Qualität gespeichert. Danke fürs Teilen!', 'Der Code funktioniert die ganze Feier über. Teile, so oft du willst.']
+      invite: ['Ohne App und ohne Anmeldung – in Sekunden hochgeladen.', 'Alle Fotos landen an einem Ort – in voller Qualität und ganz ohne App.', 'Deine Fotos werden in voller Qualität gespeichert. Danke fürs Teilen!', 'Der Code funktioniert die ganze Feier über. Teile, so oft du willst.']
     }
   };
 

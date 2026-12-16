@@ -306,8 +306,9 @@
     $('#backToDashboard').href = dash; $('#laterLink').href = dash; $('#overviewLink').href = dash;
     $('#bookingLink').href = `${dash}&buchen=1`;
     if (event.priceCents) $('#priceLabel').textContent = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(event.priceCents / 100);
-    // Felder starten leer mit grauen Beispielen; nur selbst gespeicherte Eingaben werden angezeigt
-    $('#eventTitle').value = event.designSaved || design.titleCustom ? (design.title || '') : '';
+    // Der Name, den ihr beim Anlegen eingetragen habt, steht gleich auf der Karte (sonst druckt niemand „Musterveranstaltung“)
+    const createdTitle = event.title && event.title !== 'Veranstaltung' ? event.title : '';
+    $('#eventTitle').value = event.designSaved || design.titleCustom ? (design.title || '') : (design.title || createdTitle);
     // Eigenes Design: eigenes Namensfeld, das in denselben Titel schreibt
     $('#ownTitle').value = $('#eventTitle').value || (design.title || event.title || '');
     $('#occasion').value = design.occasion || 'other';
