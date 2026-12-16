@@ -57,7 +57,13 @@
       if(design.accent)document.documentElement.style.setProperty('--color-accent',design.accent);
       if(design.theme)document.body.dataset.designTheme=design.theme;
       const title = document.querySelector('.event-title:not([data-keep-text])');
-      if (title && (design.title||info.title)) {title.textContent=design.title||info.title;title.style.whiteSpace='pre-line';title.style.fontFamily=eventFonts[design.font]||eventFonts.classic;}
+      if (title && (design.title||info.title)) {
+        // Erste Zeile groß, weitere Zeilen (z. B. ein Motto) kleiner darunter
+        const [first,...rest]=String(design.title||info.title).split('\n');
+        title.replaceChildren(document.createTextNode(first));
+        for(const line of rest){const sub=document.createElement('span');sub.className='fs-title__line';sub.textContent=line;title.append(sub);}
+        title.style.fontFamily=eventFonts[design.font]||eventFonts.classic;
+      }
       const galleryHeader=document.querySelector('.gallery-header');
       if(galleryHeader&&design.hasCover) {
         let cover=galleryHeader.querySelector('.event-design-cover');

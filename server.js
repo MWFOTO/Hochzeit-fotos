@@ -169,6 +169,9 @@ function createApp(options = {}) {
   };
   // Kartenvorlagen des Design-Editors (public/card-templates.js)
   const CARD_TEMPLATES=['verlauf','klassik','botanik','minimal','nacht','boho','aquarell','konfetti','winter','foto'];
+  const GALLERY_FRAMES=['polaroid','gallery','none'];
+  // Name der Feier: bis zu drei Zeilen, für die Übersicht in einer Zeile mit Gedankenstrich
+  const multilineTitle=value=>String(value||'').replace(/\r\n?/g,'\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').split('\n').map(line=>line.replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,3).join('\n');
   const publicDesign = e => {
     const design=readDesign(e);
     return {
@@ -181,7 +184,11 @@ function createApp(options = {}) {
       qrPosition:['center','lowerCenter','lowerRight','none'].includes(design.qrPosition)?design.qrPosition:'center',
       cardText:cardText(design.cardText),
       cardTemplate:CARD_TEMPLATES.includes(design.cardTemplate)?design.cardTemplate:'verlauf',
-      hasCover:typeof design.coverFilename==='string'&&/^[a-z0-9-]+\.jpg$/.test(design.coverFilename)
+      hasCover:typeof design.coverFilename==='string'&&/^[a-z0-9-]+\.jpg$/.test(design.coverFilename),
+      // Gästeseite: Hintergrundfoto und Bilderrahmen der Galerie
+      hasBackground:typeof design.backgroundFilename==='string'&&/^design-[a-z0-9-]+\.jpg$/.test(design.backgroundFilename),
+      frame:GALLERY_FRAMES.includes(design.frame)?design.frame:'polaroid',
+      titleCustom:design.titleCustom===true
     };
   };
   const relevantPaymentEvents=new Set(['refund.created','refund.updated','refund.failed','charge.refunded','charge.dispute.created','charge.dispute.updated','charge.dispute.closed','charge.dispute.funds_reinstated','charge.dispute.funds_withdrawn','invoice.finalized','invoice.finalization_failed','invoice.paid','invoice.payment_failed']);
@@ -779,7 +786,7 @@ function createApp(options = {}) {
     const value=req.body?.design;
     if(!value||typeof value!=='object'||Array.isArray(value))return fail(res,400,'Bitte ein gültiges Design senden.');
     // Titel darf bis zu drei Zeilen haben (z. B. Namen und darunter ein Motto)
-    const title=String(value.title||'').replace(/\r\n?/g,'\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').split('\n').map(line=>line.replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,3).join('\n');
+    const title=multilineTitle(value.title);
     const occasion=String(value.occasion||'');
     const theme=String(value.theme||'');
     const accent=String(value.accent||'');
@@ -787,8 +794,11 @@ function createApp(options = {}) {
     if(title.length>100||!['wedding','birthday','party','summer','company','jubilee','graduation','other'].includes(occasion)||!['afterglow','midnight','garden'].includes(theme)||!/^#[0-9a-f]{6}$/i.test(accent)||!['classic','palatino','modern','verdana','relaxed','typewriter'].includes(font))return fail(res,400,'Bitte prüfe Titel, Anlass, Vorlage, Farbe und Schrift.');
     const qrPosition=['center','lowerCenter','lowerRight','none'].includes(value.qrPosition)?value.qrPosition:'center';
     const cardTemplate=CARD_TEMPLATES.includes(value.cardTemplate)?value.cardTemplate:(readDesign(req.event).cardTemplate||'verlauf');
-    const design={...readDesign(req.event),title,occasion,theme,accent,font,customArtwork:value.customArtwork===true,qrPosition,cardText:cardText(value.cardText),cardTemplate};
+    // Leeres Namensfeld im Editor überschreibt keinen schon vergebenen Namen (z. B. aus den Extras)
+    const design={...readDesign(req.event),title:title||(readDesign(req.event).titleCustom?readDesign(req.event).title||'':''),occasion,theme,accent,font,customArtwork:value.customArtwork===true,qrPosition,cardText:cardText(value.cardText),cardTemplate};
     db.prepare('UPDATE events SET design_json=?,design_saved=1 WHERE id=?').run(JSON.stringify(design),req.event.id);
+    // Name im Editor geändert: auch in der Übersicht anzeigen
+    if(title)db.prepare('UPDATE events SET title=? WHERE id=?').run(title.replace(/\n/g,' – ').slice(0,120),req.event.id);
     res.json({success:true,design:publicDesign(lookup(req.event.id))});
   });
   app.patch('/api/event/:eventId',loginRequired,owner,(req,res)=>{
@@ -888,6 +898,53 @@ function createApp(options = {}) {
       fs.rmSync(processed,{force:true});
     }
   }));
+  // Hintergrundfoto der Gästeseite (Galerie & Upload), wird halbtransparent hinterlegt
+  const designBackgroundUpload=multer({dest:temp,limits:{fileSize:8*1024*1024,files:1,fields:0,parts:1}}).single('background');
+  const validDesignFile=name=>typeof name==='string'&&/^design-[a-z0-9-]+\.jpg$/.test(name);
+  app.get('/api/event/:eventId/design-background',access,wrap(async(req,res)=>{
+    const filename=readDesign(req.event).backgroundFilename;
+    if(!validDesignFile(filename))return fail(res,404,'Kein Hintergrundfoto vorhanden.');
+    res.type('jpeg').set('Cache-Control','private, no-store');
+    if(photoStorage.mode==='local')return res.sendFile(path.join(root,req.event.id,filename));
+    const stream=await photoStorage.getStream(req.event.id,filename);
+    stream.on('error',()=>res.destroy());stream.pipe(res);
+  }));
+  app.post('/api/event/:eventId/design-background',loginRequired,owner,uploadLimit,(req,res,next)=>designBackgroundUpload(req,res,err=>err?next(err):next()),wrap(async(req,res)=>{
+    if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
+    if(!req.file)return fail(res,400,'Bitte wählt ein Foto aus.');
+    const processed=path.join(temp,`${random()}.jpg`);
+    const filename=`design-${crypto.randomUUID()}.jpg`;
+    let stored=false;
+    try {
+      await sharp(req.file.path).rotate().resize(2000,2000,{fit:'inside',withoutEnlargement:true}).jpeg({quality:80,mozjpeg:true}).toFile(processed);
+      if(photoStorage.mode==='local') {
+        const eventDirectory=path.join(root,req.event.id);
+        await fs.promises.mkdir(eventDirectory,{recursive:true});
+        await fs.promises.copyFile(processed,path.join(eventDirectory,filename));
+      } else await photoStorage.put(req.event.id,filename,processed);
+      stored=true;
+      const previous=readDesign(req.event).backgroundFilename;
+      db.prepare('UPDATE events SET design_json=? WHERE id=?').run(JSON.stringify({...readDesign(req.event),backgroundFilename:filename}),req.event.id);
+      if(validDesignFile(previous)){await photoStorage.deletePhoto(req.event.id,previous);await backupService.deletePhoto(req.event.id,previous);}
+      res.json(extrasState(lookup(req.event.id)));
+    } catch(error) {
+      if(stored)try{await photoStorage.deletePhoto(req.event.id,filename);await backupService.deletePhoto(req.event.id,filename);}catch(cleanupError){console.error('Hintergrundfoto konnte nicht aufgeräumt werden:',cleanupError.message);}
+      throw error;
+    } finally {
+      fs.rmSync(req.file.path,{force:true});
+      fs.rmSync(processed,{force:true});
+    }
+  }));
+  app.delete('/api/event/:eventId/design-background',loginRequired,owner,wrap(async(req,res)=>{
+    if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
+    const current=readDesign(req.event),previous=current.backgroundFilename;
+    const next={...current};delete next.backgroundFilename;
+    db.prepare('UPDATE events SET design_json=? WHERE id=?').run(JSON.stringify(next),req.event.id);
+    if(validDesignFile(previous)){
+      try{await photoStorage.deletePhoto(req.event.id,previous);await backupService.deletePhoto(req.event.id,previous);}catch(error){console.error('Hintergrundfoto konnte nicht gelöscht werden:',error.message);}
+    }
+    res.json(extrasState(lookup(req.event.id)));
+  }));
   // Fotoaufgaben: Gäste sehen die Auswahl des Veranstalters, sonst eine feste Standardauswahl je Anlass
   const savedPhotoTasks=e=>{try{const v=JSON.parse(e?.photo_tasks_json||'null');return v&&typeof v==='object'?photoTasks.sanitize(v):null;}catch{return null;}};
   app.get('/api/event/:eventId/photo-tasks',access,(req,res)=>{
@@ -912,7 +969,9 @@ function createApp(options = {}) {
     const saved=savedPhotoTasks(e),occasion=publicDesign(e).occasion;
     const taskCount=saved&&(saved.selected.length||saved.custom.length)?saved.selected.length+saved.custom.length:photoTasks.defaultSelection(occasion,e.id).length;
     const count=(table)=>db.prepare(`SELECT COUNT(*) count FROM ${table} WHERE event_id=?`).get(e.id).count;
+    const design=publicDesign(e);
     return {event:{id:e.id,title:e.title,guestUrl:`/event/${encodeURIComponent(e.id)}?token=${encodeURIComponent(e.guest_token||'')}`},saved:!!e.extras_saved,readOnly:!active(e),
+      page:{title:design.title,frame:design.frame,hasBackground:design.hasBackground},
       guestbook:{enabled:!!e.guestbook_enabled,moderation:!!e.guestbook_moderation,entries:count('guestbook_entries')},
       photoTasks:{enabled:!!e.photo_tasks_enabled,count:taskCount,custom:!!saved},
       video:{available:videoAvailable,enabled:videoAvailable&&!!e.video_greetings_enabled,count:videoAvailable?count('video_greetings'):0}};
@@ -924,6 +983,16 @@ function createApp(options = {}) {
   app.patch('/api/event/:eventId/extras',loginRequired,owner,(req,res)=>{
     if(!readable(req.event))return fail(res,402,'Für dieses Event ist noch kein Gästezugang verfügbar.');
     const updates=[['extras_saved',1]];
+    if(req.body.title!==undefined||req.body.frame!==undefined){
+      const next={...readDesign(req.event)};
+      if(req.body.title!==undefined){
+        const title=multilineTitle(req.body.title);
+        if(!title||title.length>100)return fail(res,400,'Bitte gebt einen Namen mit höchstens 100 Zeichen ein.');
+        next.title=title;next.titleCustom=true;updates.push(['title',title.replace(/\n/g,' – ').slice(0,120)]);
+      }
+      if(req.body.frame!==undefined){if(!GALLERY_FRAMES.includes(req.body.frame))return fail(res,400,'Unbekannter Bilderrahmen.');next.frame=req.body.frame;}
+      updates.push(['design_json',JSON.stringify(next)]);
+    }
     if(typeof req.body.guestbook==='boolean')updates.push(['guestbook_enabled',req.body.guestbook?1:0]);
     if(typeof req.body.guestbookModeration==='boolean')updates.push(['guestbook_moderation',req.body.guestbookModeration?1:0]);
     if(typeof req.body.photoTasks==='boolean')updates.push(['photo_tasks_enabled',req.body.photoTasks?1:0]);

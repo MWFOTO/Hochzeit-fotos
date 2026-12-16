@@ -17,7 +17,32 @@
 
   <main class="ex-main">
     <h1>Extras für eure Gäste</h1>
-    <p class="ed-lead">Was soll es neben dem Fotoalbum noch geben? Alles, was eingeschaltet ist, finden eure Gäste direkt im Album.</p>
+    <p class="ed-lead">So sieht euer Album für die Gäste aus – und was es neben den Fotos noch gibt.</p>
+
+    <section class="ed-card ex-card ex-page" aria-labelledby="pageTitle">
+      <h2 id="pageTitle">Eure Gästeseite</h2>
+      <label class="ed-label" for="albumName">Name im Album</label>
+      <textarea id="albumName" rows="2" maxlength="100" autocomplete="off" placeholder="z. B. Marcel &amp; Hans"></textarea>
+      <p class="ed-hint">Mit Enter beginnt eine neue Zeile, z. B. für ein Motto.</p>
+
+      <span class="ed-label">Hintergrundfoto</span>
+      <div class="ex-bg">
+        <div class="ex-bg__preview" id="bgPreview"><img id="bgImage" alt="" hidden><span id="bgEmpty">Kein Foto</span></div>
+        <div class="ex-bg__actions">
+          <label class="ed-ghost ex-file" for="bgInput" id="bgChoose">Foto auswählen</label>
+          <input class="visually-hidden" id="bgInput" type="file" accept="image/png,image/jpeg,image/webp">
+          <button type="button" class="ed-link ed-danger" id="bgRemove" hidden>Entfernen</button>
+          <p class="ed-hint">Liegt zart und halbtransparent hinter Album und Upload-Seite.</p>
+        </div>
+      </div>
+
+      <span class="ed-label" id="frameLabel">Bilderrahmen in der Galerie</span>
+      <div class="ex-frames" role="radiogroup" aria-labelledby="frameLabel">
+        <label class="ex-frame"><input type="radio" name="frame" value="polaroid"><span class="ex-frame__demo ex-frame__demo--polaroid"><i></i></span><strong>Sofortbild</strong></label>
+        <label class="ex-frame"><input type="radio" name="frame" value="gallery"><span class="ex-frame__demo ex-frame__demo--gallery"><i></i></span><strong>Galerie</strong></label>
+        <label class="ex-frame"><input type="radio" name="frame" value="none"><span class="ex-frame__demo ex-frame__demo--none"><i></i></span><strong>Ohne Rahmen</strong></label>
+      </div>
+    </section>
 
     <section class="ed-card ex-card" id="guestbookCard" aria-labelledby="guestbookTitle">
       <div class="ex-head">

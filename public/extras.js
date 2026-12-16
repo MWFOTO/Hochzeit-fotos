@@ -25,8 +25,38 @@
   }
 
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const bgUrl = () => `/api/event/${encodeURIComponent(eventId)}/design-background?v=${Date.now()}`;
+  let csrfForm = '';
+  async function upload(file) {
+    if (!csrfForm) { const me = await fetch('/api/auth/me'); if (me.ok) csrfForm = (await me.json()).csrf || ''; }
+    const form = new FormData(); form.append('background', file);
+    const response = await fetch(`/api/event/${encodeURIComponent(eventId)}/design-background`, { method: 'POST', headers: csrfForm ? { 'X-CSRF-Token': csrfForm } : {}, body: form });
+    const data = response.headers.get('content-type')?.includes('application/json') ? await response.json() : null;
+    if (!response.ok) throw new Error(data?.error || 'Das Foto konnte nicht hochgeladen werden.');
+    return data;
+  }
+  async function removeBackground() {
+    if (!csrfForm) { const me = await fetch('/api/auth/me'); if (me.ok) csrfForm = (await me.json()).csrf || ''; }
+    const response = await fetch(`/api/event/${encodeURIComponent(eventId)}/design-background`, { method: 'DELETE', headers: csrfForm ? { 'X-CSRF-Token': csrfForm } : {} });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Das Foto konnte nicht entfernt werden.');
+    return data;
+  }
+  let shownBackground = null;
+  function renderPage(page) {
+    if (document.activeElement !== $('#albumName')) $('#albumName').value = page.title || '';
+    for (const radio of document.querySelectorAll('input[name=frame]')) radio.checked = radio.value === page.frame;
+    if (shownBackground !== page.hasBackground) {
+      shownBackground = page.hasBackground;
+      $('#bgImage').hidden = !page.hasBackground; $('#bgEmpty').hidden = page.hasBackground;
+      if (page.hasBackground) $('#bgImage').src = bgUrl(); else $('#bgImage').removeAttribute('src');
+      $('#bgRemove').hidden = !page.hasBackground;
+      $('#bgChoose').textContent = page.hasBackground ? 'Anderes Foto' : 'Foto auswählen';
+    }
+  }
 
   function render(state) {
+    if (state.page) renderPage(state.page);
     $('#eventName').textContent = String(state.event.title || 'eure Feier').replace(/\s*\n\s*/g, ' – ');
     $('#guestPreview').href = state.event.guestUrl;
 
@@ -58,7 +88,7 @@
       render(await api('PATCH', change));
       status.textContent = 'Gespeichert.';
     } catch (error) {
-      input.checked = !input.checked;
+      if (input.type === 'checkbox') input.checked = !input.checked;
       status.textContent = error.message;
     } finally { input.disabled = false; }
   }
@@ -67,6 +97,29 @@
   $('#guestbookModeration').addEventListener('change', e => save({ guestbookModeration: e.target.checked }, e.target));
   $('#tasksOn').addEventListener('change', e => save({ photoTasks: e.target.checked }, e.target));
   $('#videoOn').addEventListener('change', e => save({ videoGreetings: e.target.checked }, e.target));
+  // Name: speichert kurz nach dem Tippen
+  let nameTimer = null;
+  $('#albumName').addEventListener('input', () => {
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(async () => {
+      if (!$('#albumName').value.trim()) { status.textContent = 'Bitte gebt einen Namen ein.'; return; }
+      status.textContent = 'Wird gespeichert …';
+      try { render(await api('PATCH', { title: $('#albumName').value })); status.textContent = 'Gespeichert.'; }
+      catch (error) { status.textContent = error.message; }
+    }, 600);
+  });
+  for (const radio of document.querySelectorAll('input[name=frame]')) radio.addEventListener('change', () => { if (radio.checked) save({ frame: radio.value }, radio); });
+  $('#bgInput').addEventListener('change', async () => {
+    const file = $('#bgInput').files[0]; if (!file) return;
+    status.textContent = 'Foto wird hochgeladen …';
+    try { shownBackground = null; render(await upload(file)); status.textContent = 'Hintergrundfoto gespeichert.'; }
+    catch (error) { status.textContent = error.message; }
+    finally { $('#bgInput').value = ''; }
+  });
+  $('#bgRemove').addEventListener('click', async () => {
+    try { shownBackground = null; render(await removeBackground()); status.textContent = 'Hintergrundfoto entfernt.'; }
+    catch (error) { status.textContent = error.message; }
+  });
   $('#tasksEdit').href = `/event/${encodeURIComponent(eventId)}/fotoaufgaben`;
   for (const link of [$('#backTop'), $('#done')]) link.href = back;
   // „Fertig“ zählt als erledigte Station, auch wenn nichts umgeschaltet wurde
