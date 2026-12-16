@@ -161,3 +161,8 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Dashboard: Die Kennzahlen sind bis zum Laden ausgeblendet, „0 Veranstaltungen“ blitzt nicht mehr auf.
 - Videogruß-Seite neu im Album-Look (`fs-design.css`): Name, Farbe, Titelbild und Hintergrund der Feier. Vorher stand ein unstylter Inline-Block auf `style.css`. Alle IDs für `video-grussbox.js` sind unverändert.
 - Tests 58/58. Mobil (375 px) im Browser geprüft.
+
+### 16.12.2026 · Claude · Branch `claude/videogruesse-bewerben`
+- Videogrüße werden beworben: Kachel „Videogrüße“ im Bereich „Alles drin“, eine Zeile in der Vergleichstabelle, ein Punkt in der Paketliste der Startseite und im Text der Anmeldeseite.
+- Die Kachel „Dienstleister in eurer Nähe“ ist von der Startseite entfernt. Die Funktion ist im Dashboard nicht mehr sichtbar (später nur als Premium-Opt-in) und wäre sonst ein leeres Versprechen.
+- „prüft ihr neue Fotos, bevor alle Gäste sie sehen“ heißt jetzt „bevor sie im Album erscheinen“, passend zur standardmäßig privaten Gästegalerie.
