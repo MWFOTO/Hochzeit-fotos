@@ -15,6 +15,9 @@
  */
 (function () {
   'use strict';
+  // Gästeansicht für Veranstalter: zeigt die Texte, die Gäste sehen (guest-access.js liest ?ansicht=gast)
+  function guestPreviewUrl(url) { return url + (url.indexOf('?') === -1 ? '?' : '&') + 'ansicht=gast'; }
+
 
   var DAY = 86400000;
   var OCCASION_LABEL = {
@@ -131,8 +134,8 @@
         action: function () { return linkBtn('Extras auswählen', path + '/extras', 'fs-btn--primary fs-btn--small'); },
         again: function () { return linkBtn('Extras ändern', path + '/extras', 'fs-btn--ghost fs-btn--small'); } },
       { title: 'Selbst ausprobieren', hint: 'Ladet ein Testfoto hoch – so seht ihr genau, was eure Gäste erleben.', done: (Number(event.photoCount) || 0) > 0,
-        action: function () { return event.guestUrl ? linkBtn('Als Gast testen', event.guestUrl, 'fs-btn--primary fs-btn--small', { newTab: true }) : null; },
-        again: function () { return event.guestUrl ? linkBtn('Nochmal testen', event.guestUrl, 'fs-btn--ghost fs-btn--small', { newTab: true }) : null; } },
+        action: function () { return event.guestUrl ? linkBtn('Als Gast testen', guestPreviewUrl(event.guestUrl), 'fs-btn--primary fs-btn--small', { newTab: true }) : null; },
+        again: function () { return event.guestUrl ? linkBtn('Nochmal testen', guestPreviewUrl(event.guestUrl), 'fs-btn--ghost fs-btn--small', { newTab: true }) : null; } },
       { title: 'Paket buchen', hint: 'Startet am Tag eurer Feier · einmalig pro Veranstaltung.', done: booked, booking: true,
         // Der Bereich „Paket & Buchung“ entsteht erst nach dem Fahrplan, deshalb erst beim Klick suchen
         action: function () {
@@ -292,7 +295,7 @@
 
     var preview = el('div', 'fs-guest-preview');
     var phone = el('a', 'fs-phone');
-    phone.href = event.guestUrl; phone.target = '_blank'; phone.rel = 'noopener';
+    phone.href = guestPreviewUrl(event.guestUrl); phone.target = '_blank'; phone.rel = 'noopener';
     phone.setAttribute('aria-label', 'Gästeansicht in neuem Tab öffnen');
     phone.append(txt('small', 'Willkommen'), txt('b', event.title || ''), txt('i', 'Fotos teilen'));
     var previewText = el('div');

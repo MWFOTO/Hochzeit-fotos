@@ -30,15 +30,17 @@
     }).catch(() => nativeSend.call(xhr, body));
   };
   const eventId = location.pathname.split('/')[2];
+  // ?ansicht=gast: Veranstalter sehen die Seite mit den Texten ihrer Gäste (Vorschau aus dem Dashboard)
+  const guestPreview = new URLSearchParams(location.search).get('ansicht') === 'gast';
   async function refreshQuota(){
     if(!eventId)return;
     const res=await window.fetch(`/api/event/${encodeURIComponent(eventId)}/info`);if(!res.ok)return;
     const info=await res.json();
     let notice=document.getElementById('quota-notice');
     if(!notice){notice=document.createElement('div');notice.id='quota-notice';notice.className='quota-notice';notice.setAttribute('role','status');const parent=document.querySelector('.gallery-header')||document.querySelector('.upload-page');if(parent)parent.append(notice);}
-    if(notice){notice.replaceChildren();notice.hidden=!info.testMode||!info.canManage;
+    if(notice){notice.replaceChildren();notice.hidden=!info.testMode||!info.canManage||guestPreview;
       // Testkontingent ist Sache der Gastgeber – Gäste sehen den Hinweis nicht
-      if(info.testMode&&info.canManage){const left=Math.max(0,info.photoLimit-info.photoCount);const text=document.createElement('p');text.textContent=left===0?(info.preEventTest?'Die 25 Testfotos sind genutzt. Das 25-GB-Paket startet am Veranstaltungsdatum.':'Die 25 kostenlosen Testfotos sind genutzt. Buche das Album im Veranstalterkonto.'):(info.preEventTest?`Vorabtest: noch ${left} ${left===1?'Foto':'Fotos'} bis zum Veranstaltungsdatum.`:`Noch ${left} kostenlose ${left===1?'Testfoto':'Testfotos'} verfügbar.`);notice.append(text);
+      if(info.testMode&&info.canManage&&!guestPreview){const left=Math.max(0,info.photoLimit-info.photoCount);const text=document.createElement('p');text.textContent=left===0?(info.preEventTest?'Die 25 Testfotos sind genutzt. Das 25-GB-Paket startet am Veranstaltungsdatum.':'Die 25 kostenlosen Testfotos sind genutzt. Buche das Album im Veranstalterkonto.'):(info.preEventTest?`Vorabtest: noch ${left} ${left===1?'Foto':'Fotos'} bis zum Veranstaltungsdatum.`:`Noch ${left} kostenlose ${left===1?'Testfoto':'Testfotos'} verfügbar.`);notice.append(text);
         if(info.trial&&left<=5){notice.classList.add('quota-near');const a=document.createElement('a');a.className='button primary';a.textContent=info.canManage?'Album buchen':'Veranstalter? Album buchen';a.href=info.canManage?`/dashboard?event=${encodeURIComponent(eventId)}`:`/login?event=${encodeURIComponent(eventId)}`;notice.append(a);if(!info.canManage){const hint=document.createElement('p');hint.textContent='Gäste zahlen nichts. Das Album wird im Veranstalterkonto gebucht.';notice.append(hint);}}
       }
     }
@@ -47,12 +49,19 @@
     const guestbook=document.getElementById('guestbook-link');if(guestbook)guestbook.href=window.guestUrl(`/event/${encodeURIComponent(eventId)}/guestbook`);
     document.querySelectorAll('.game-task .button').forEach(item=>{item.hidden=info.readOnly;});
     const manage=document.getElementById('manage-back');if(manage){manage.hidden=!info.canManage;manage.href=`/dashboard?event=${encodeURIComponent(eventId)}`;}
-    const ownerTasks=document.getElementById('owner-tasks');if(ownerTasks){ownerTasks.hidden=!info.canManage;document.getElementById('owner-tasks-link').href=`/event/${encodeURIComponent(eventId)}/fotoaufgaben`;}
+    const ownerTasks=document.getElementById('owner-tasks');if(ownerTasks){ownerTasks.hidden=!info.canManage||guestPreview;document.getElementById('owner-tasks-link').href=`/event/${encodeURIComponent(eventId)}/fotoaufgaben`;}
   }
   window.refreshEventQuota=refreshQuota;
   document.addEventListener('DOMContentLoaded',()=>{refreshQuota().catch(()=>{});if(!location.pathname.endsWith('/slideshow'))setInterval(()=>refreshQuota().catch(()=>{}),10000);});
-  const applyEventInfo = info => {
+  const applyEventInfo = rawInfo => {
+    // In der Gastvorschau verhalten sich alle Texte wie für einen Gast
+    const info = guestPreview ? {...rawInfo, canManage:false} : rawInfo;
     const update = () => {
+      if(guestPreview&&rawInfo.canManage&&!document.getElementById('guest-preview-bar')){
+        const bar=document.createElement('p');bar.id='guest-preview-bar';bar.className='guest-preview-bar';bar.setAttribute('role','note');
+        bar.textContent='Vorschau: So sehen eure Gäste diese Seite.';
+        document.body.prepend(bar);
+      }
       const design=info.design||{};
       const eventFonts={classic:'Georgia,serif',palatino:'Palatino Linotype,Palatino,serif',modern:'Arial,sans-serif',verdana:'Verdana,sans-serif',relaxed:'Trebuchet MS,sans-serif',typewriter:'Courier New,monospace'};
       if(design.accent)document.documentElement.style.setProperty('--color-accent',design.accent);
@@ -112,6 +121,7 @@
   window.guestUrl = url => {
     const parsed = new URL(url, location.origin);
     if (token) parsed.searchParams.set('token', token);
+    if (guestPreview && parsed.origin === location.origin && parsed.pathname.startsWith('/event/')) parsed.searchParams.set('ansicht', 'gast');
     return parsed.href;
   };
   const updateGuestBrand = () => {
