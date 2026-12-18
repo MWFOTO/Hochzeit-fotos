@@ -32,8 +32,11 @@ fetch('/api/plans').then(response => response.json()).then(plans => {
         const choose = document.createElement('a');
         choose.className = 'button primary';
         choose.href = '/register?plan=' + encodeURIComponent(key);
-        choose.textContent = 'Event anlegen';
-        card.append(title, price, tax, billing, details, features, period, choose);
+        choose.textContent = 'Erst 25 Fotos kostenlos testen';
+        const note = document.createElement('p');
+        note.className = 'lp-cta-note';
+        note.textContent = '✓ Keine Zahlungsdaten nötig – bezahlt wird erst beim Buchen';
+        card.append(title, price, tax, billing, details, features, period, choose, note);
         document.getElementById('plan-grid').append(card);
       }
     }).catch(() => {});

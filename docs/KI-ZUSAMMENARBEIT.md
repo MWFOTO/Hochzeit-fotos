@@ -166,3 +166,10 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Videogrüße werden beworben: Kachel „Videogrüße“ im Bereich „Alles drin“, eine Zeile in der Vergleichstabelle, ein Punkt in der Paketliste der Startseite und im Text der Anmeldeseite.
 - Die Kachel „Dienstleister in eurer Nähe“ ist von der Startseite entfernt. Die Funktion ist im Dashboard nicht mehr sichtbar (später nur als Premium-Opt-in) und wäre sonst ein leeres Versprechen.
 - „prüft ihr neue Fotos, bevor alle Gäste sie sehen“ heißt jetzt „bevor sie im Album erscheinen“, passend zur standardmäßig privaten Gästegalerie.
+
+### 18.12.2026 · Claude · Branch `claude/startseite-registrierungen`
+- Startseite auf Registrierungen ausgerichtet (Anzeigen-Traffic, 0 Registrierungen bei 120 Aufrufen): Haupt-Button „25 Fotos kostenlos testen“ mit „Keine Zahlungsdaten nötig“, eigener Abschnitt Videogrüße, Gründer-Abschnitt weiter oben mit Platz für Matthias’ Porträt (`/landing-img/matthias.webp`, bis dahin Initialen), FAQ „Zahlungsdaten zum Testen?“.
+- Meta-Einwilligung auf dem Handy als schmale Leiste, Details aufklappbar.
+- Neue Alben starten als gemeinsames Album mit eingeschalteten Videogrüßen (`guests_see_all=1`, `video_greetings_enabled=1` beim Anlegen; abschaltbar in den Extras). Bestehende Alben unverändert.
+- Meta Pixel: neue Datei `public/meta-pixel.js`. Mit Einwilligung (`fs_meta_v1=yes`) feuern `CompleteRegistration` nach dem Anlegen des Kontos und `InitiateCheckout` vor der Weiterleitung zu Stripe. CSP für `/register` und `/dashboard` entsprechend erweitert, Datenschutzhinweis ergänzt.
+- Preis und 90 Tage unverändert. 58/58 Tests grün.
