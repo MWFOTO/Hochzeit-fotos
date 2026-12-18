@@ -173,3 +173,9 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Neue Alben starten als gemeinsames Album mit eingeschalteten Videogrüßen (`guests_see_all=1`, `video_greetings_enabled=1` beim Anlegen; abschaltbar in den Extras). Bestehende Alben unverändert.
 - Meta Pixel: neue Datei `public/meta-pixel.js`. Mit Einwilligung (`fs_meta_v1=yes`) feuern `CompleteRegistration` nach dem Anlegen des Kontos und `InitiateCheckout` vor der Weiterleitung zu Stripe. CSP für `/register` und `/dashboard` entsprechend erweitert, Datenschutzhinweis ergänzt.
 - Preis und 90 Tage unverändert. 58/58 Tests grün.
+
+### 18.12.2026 · Claude · Branch `claude/p1-gast-checkout`
+- Gastvorschau: „Als Gast testen“ und die Handy-Vorschau im Dashboard öffnen die Gästeseite mit `?ansicht=gast`. `guest-access.js` zeigt dann die Gästetexte statt der Veranstaltertexte (gelbe Leiste „Vorschau“), blendet Testkontingent und Moderationsknöpfe im Gästebuch aus.
+- Buchung auf dem Handy: große, umrandete Häkchen-Felder, Preis groß, Kauf-Button breit und hoch, Empfehlungs-Code eingeklappt, Überschrift „Paket & Buchung · Album buchen für …“.
+- Gästelink im Assistenten: Hinweis, dass der fertige Link einen Sicherheitscode enthält (der Kurzname allein öffnet das Album nicht).
+- 58/58 Tests grün.

@@ -42,9 +42,14 @@
         remove.addEventListener('click', () => submit(''));
         return;
       }
-      mount.append(el('p', `Ihr habt einen Code von eurem Fotografen, eurer Location oder einem anderen Partner? Damit spart ihr ${euro(data.discountCents)}.`));
+      // Eingeklappt, damit der Kauf-Button auf dem Handy nicht unter dem Code-Feld verschwindet
+      mount.replaceChildren();
+      const box = document.createElement('details'); box.className = 'referral-toggle';
+      const summary = el('summary', `Code von Fotograf oder Location? Spart ${euro(data.discountCents)}`);
+      box.append(summary, el('p', `Ihr habt einen Code von eurem Fotografen, eurer Location oder einem anderen Partner? Damit spart ihr ${euro(data.discountCents)}.`));
       const form = el('form'); const label = el('label', 'Code'); const input = el('input'); input.maxLength = 20; input.autocomplete = 'off'; input.value = window.finalsnapStoredReferral(); label.append(input);
-      const go = el('button', 'Einlösen', 'secondary'); go.type = 'submit'; form.append(label, go); mount.append(form, note);
+      box.open = !!input.value || !!note.textContent;
+      const go = el('button', 'Einlösen', 'secondary'); go.type = 'submit'; form.append(label, go); box.append(form, note); mount.append(box);
       form.addEventListener('submit', e => { e.preventDefault(); submit(input.value.trim()); });
     };
     const note = el('p', '', 'small'); note.setAttribute('role', 'status');

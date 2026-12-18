@@ -24,7 +24,7 @@
     if (!response.ok) throw new Error(data.error || 'Das Gästebuch konnte nicht geladen werden.');
     list.replaceChildren();
     count.textContent = `${data.entries.length} ${data.entries.length === 1 ? 'Eintrag' : 'Einträge'}`;
-    if (data.canManage) {
+    if (data.canManage && new URLSearchParams(location.search).get('ansicht') !== 'gast') {
       const note = el('p', data.moderation ? 'Neue Grüße erscheinen erst nach eurer Freigabe.' : 'Neue Grüße erscheinen direkt im Gästebuch.');
       note.className = 'small'; list.append(note);
     }
@@ -34,7 +34,7 @@
       const heading = el('div'); heading.className = 'guestbook-entry-heading';
       heading.append(el('strong', entry.name || 'Ein Gast'), el('time', formatDate(entry.createdAt)));
       card.append(heading, el('p', entry.message));
-      if (data.canManage) {
+      if (data.canManage && new URLSearchParams(location.search).get('ansicht') !== 'gast') {
         if (!entry.approved) { const approve = el('button', 'Freigeben'); approve.className = 'primary'; approve.onclick = () => change(entry.id, 'PATCH', {approved:true}); card.append(approve); }
         else { const hide = el('button', 'Verbergen'); hide.className = 'secondary'; hide.onclick = () => change(entry.id, 'PATCH', {approved:false}); card.append(hide); }
         const remove = el('button', 'Löschen'); remove.className = 'danger'; remove.onclick = () => change(entry.id, 'DELETE'); card.append(remove);
