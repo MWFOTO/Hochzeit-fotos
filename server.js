@@ -552,7 +552,9 @@ function createApp(options = {}) {
     const trial=req.body.trial!==false;
     const expiresAt=eventDeadline(eventDate);
     const occasionLabel={wedding:'Hochzeit',birthday:'Geburtstag',party:'Party',summer:'Sommerfest',company:'Firmenfeier',jubilee:'Jubiläum',graduation:'Abschlussfeier',other:'Feier'}[occasion];
-    db.prepare('INSERT INTO events (id,email,plan,amount_cents,status,created_at,owner_id,title,event_date,guest_token,moderation,guestbook_moderation,expires_at,design_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,req.user.email,'event',plan.priceCents,'pending',Date.now(),req.user.id,title,eventDate,random(),req.body.moderation===true?1:0,req.body.guestbookModeration===false?0:1,expiresAt,JSON.stringify({occasion,theme,accent,title,occasionLabel}));
+    // New albums start as a shared gallery with video greetings on, matching what the home page promises.
+    // Organisers can switch both off in the extras.
+    db.prepare('INSERT INTO events (id,email,plan,amount_cents,status,created_at,owner_id,title,event_date,guest_token,moderation,guestbook_moderation,expires_at,design_json,guests_see_all,video_greetings_enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,req.user.email,'event',plan.priceCents,'pending',Date.now(),req.user.id,title,eventDate,random(),req.body.moderation===true?1:0,req.body.guestbookModeration===false?0:1,expiresAt,JSON.stringify({occasion,theme,accent,title,occasionLabel}),req.body.sharedGallery===false?0:1,req.body.videoGreetings===false?0:1);
     if(trial)db.prepare("UPDATE events SET status='trial', trial_used=1 WHERE id=?").run(id);
     const {referralApplied}=partnerProgram.applyToNewEvent(id,req.body);
     res.status(201).json({eventId:id,trial:!!trial,eventDate,referralApplied});
@@ -1369,8 +1371,8 @@ function createApp(options = {}) {
     const hiddenSection=new RegExp(`<!-- stripe-${hiddenMode}-only -->[\\s\\S]*?<!-- /stripe-${hiddenMode}-only -->`,'g');
     return res.type('html').send(page.replace(hiddenSection,''));
   }
-  app.get('/',(req,res)=>{
-    res.set('Content-Security-Policy',[
+  // Pages that may load the Meta Pixel after consent: home page, registration and the organiser dashboard (checkout start).
+  const metaPagePolicy=()=>[
       "default-src 'self'",
       "base-uri 'self'",
       "connect-src 'self' https://*.trustpilot.com https://www.facebook.com https://connect.facebook.net",
@@ -1384,7 +1386,9 @@ function createApp(options = {}) {
       "script-src-attr 'none'",
       "style-src 'self' 'unsafe-inline'",
       ...(baseUrl.protocol==='https:'?['upgrade-insecure-requests']:[])
-    ].join('; '));
+    ].join('; ');
+  app.get('/',(req,res)=>{
+    res.set('Content-Security-Policy',metaPagePolicy());
     sendPaymentPage(res,'landing.html');
   });
   app.get(['/forgot-password','/reset-password'],(req,res)=>res.sendFile(path.join(pub,'password-recovery.html')));
@@ -1393,9 +1397,9 @@ function createApp(options = {}) {
   app.get('/datenschutz',(req,res)=>sendPaymentPage(res,'datenschutz.html'));
   app.get('/widerruf',(req,res)=>res.sendFile(path.join(pub,'widerruf.html')));
   app.get('/bedingungen',(req,res)=>res.sendFile(path.join(pub,'bedingungen.html')));
-  app.get('/register',(req,res)=>req.user?res.redirect(['event','1m','3m','6m'].includes(req.query.plan)?`/dashboard?plan=${encodeURIComponent(req.query.plan)}`:'/dashboard'):res.sendFile(path.join(pub,'login.html')));
+  app.get('/register',(req,res)=>{if(req.user)return res.redirect(['event','1m','3m','6m'].includes(req.query.plan)?`/dashboard?plan=${encodeURIComponent(req.query.plan)}`:'/dashboard');res.set('Content-Security-Policy',metaPagePolicy());res.sendFile(path.join(pub,'login.html'));});
   app.get('/login',(req,res)=>res.sendFile(path.join(pub,'login.html')));
-  app.get('/dashboard',(req,res)=>!req.user?res.redirect('/login'):!req.session.email_verified_at?res.redirect('/verify-email?required=1'):sendPaymentPage(res,'dashboard.html'));
+  app.get('/dashboard',(req,res)=>{if(!req.user)return res.redirect('/login');if(!req.session.email_verified_at)return res.redirect('/verify-email?required=1');res.set('Content-Security-Policy',metaPagePolicy());sendPaymentPage(res,'dashboard.html');});
   app.get('/success',(req,res)=>!req.user?res.redirect('/login'):!req.session.email_verified_at?res.redirect('/verify-email?required=1'):res.sendFile(path.join(pub,'success.html')));
   app.locals.paymentAlertTimer=setInterval(()=>{flushPaymentAlerts().catch(error=>console.error('Zahlungsalarme konnten nicht verarbeitet werden:',error.message));flushContractConfirmations().catch(error=>console.error('Vertragsbestätigungen konnten nicht verarbeitet werden:',error.message));flushWithdrawalConfirmations().catch(error=>console.error('Widerrufsbestätigungen konnten nicht verarbeitet werden:',error.message));flushAccountDeletionConfirmations().catch(error=>console.error('Kontolöschungsbestätigungen konnten nicht verarbeitet werden:',error.message));},60000);app.locals.paymentAlertTimer.unref();
   app.get('/event/:eventId/admin',loginRequired,owner,(req,res)=>res.redirect('/dashboard'));

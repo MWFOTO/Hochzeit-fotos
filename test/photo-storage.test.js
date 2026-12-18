@@ -100,7 +100,7 @@ test('the app authorizes S3 photo reads and expiry deletes stored objects',async
     const registration=await register.json();
     app.locals.db.prepare('UPDATE users SET email_verified_at=? WHERE id=?').run(Date.now(),registration.user.id);
     const auth={...headers,Cookie:sessionCookie,'X-CSRF-Token':registration.csrf,'Content-Type':'application/json'};
-    const created=await fetch(`${origin}/api/events`,{method:'POST',headers:auth,body:JSON.stringify({eventId:'s3event',plan:'event',title:'S3 Event',eventDate})});
+    const created=await fetch(`${origin}/api/events`,{method:'POST',headers:auth,body:JSON.stringify({eventId:'s3event',plan:'event',title:'S3 Event',eventDate,sharedGallery:false})});
     assert.equal(created.status,201);
     const guestToken=app.locals.db.prepare('SELECT guest_token FROM events WHERE id=?').get('s3event').guest_token;
     const form=new FormData();form.append('photos',new Blob([await sharp({create:{width:16,height:16,channels:3,background:'#123456'}}).jpeg().toBuffer()],{type:'image/jpeg'}),'photo.jpg');
