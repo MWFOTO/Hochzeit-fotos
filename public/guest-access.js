@@ -99,7 +99,7 @@
       const emptyMessage=document.getElementById('empty-msg');
       if(emptyMessage)emptyMessage.textContent=info.canManage||info.sharedGallery?'Noch keine Fotos vorhanden.':'Du hast mit diesem Browser noch keine Fotos hochgeladen.';
       const downloadButton=document.getElementById('download-all-btn');
-      if(downloadButton)downloadButton.textContent=info.canManage||info.sharedGallery?'Alle Fotos als ZIP herunterladen':'Meine Fotos als ZIP herunterladen';
+      if(downloadButton)downloadButton.textContent=info.canManage&&!guestPreview?'Alle Fotos als ZIP herunterladen':'Meine Fotos als ZIP herunterladen';
       const videoGreetingsLink=document.getElementById('video-greetings-link');
       if(videoGreetingsLink){
         videoGreetingsLink.hidden=!info.videoGreetings||info.readOnly;

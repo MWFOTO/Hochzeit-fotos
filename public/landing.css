@@ -323,3 +323,21 @@
   .lp-hero-copy { padding-top: 32px; }
   .lp-hero-video .lp-hero-phone { width: min(300px, calc((100vh - 380px) * 9 / 16 + 20px)); }
 }
+
+/* 2026-12-19 Verbesserungsbrief: Hero mit Button und Preis passt auch auf kleine Handys über die schmale Einwilligungsleiste */
+@media (max-width: 600px) {
+  .lp-cta-note { font-size: .86rem; }
+  .lp-price-hint { margin-top: 4px; }
+  .fs-consent { left: 0; right: 0; bottom: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); gap: 6px; border-radius: 14px 14px 0 0; border-left: 0; border-right: 0; border-bottom: 0; }
+  .fs-consent__text { font-size: 11.5px; line-height: 1.35; max-height: 45vh; }
+  .fs-consent__text p:first-child { display: inline; }
+  .fs-consent__text details { display: inline; margin: 0 0 0 4px; }
+  .fs-consent__text details[open] { display: block; margin: 4px 0 0; }
+  .fs-consent__text summary { display: inline; font-size: 11.5px; }
+  .fs-consent__actions button { min-height: 34px; font-size: 13px; border-radius: 9px; }
+}
+@media (max-width: 600px) and (max-height: 720px) {
+  .lp-hero { padding-top: 18px; }
+  .lp-hero h1 { font-size: 2.1rem; margin: 8px 0 10px; }
+  .lp-lead { font-size: .98rem; line-height: 1.45; margin-bottom: 14px; }
+}
