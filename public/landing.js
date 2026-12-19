@@ -259,3 +259,63 @@ if ('IntersectionObserver' in window) {
   if (!read() || openCookieSettings) box.hidden = false;
   else track();
 })();
+
+// 2026-12-19: Einstiegsvideo und Bewegung auf der Startseite
+(() => {
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Einstiegsvideo: stummer Ausschnitt läuft automatisch, Button lädt das ganze Video mit Ton
+  const heroVideo = document.getElementById('hero-video');
+  const fullButton = document.getElementById('hero-video-full');
+  if (heroVideo) {
+    if (reduceMotion) { heroVideo.removeAttribute('autoplay'); heroVideo.pause(); }
+    else heroVideo.play().catch(() => {});
+    fullButton?.addEventListener('click', () => {
+      heroVideo.closest('.lp-hero-video')?.classList.add('is-full');
+      heroVideo.loop = false; heroVideo.muted = false; heroVideo.controls = true;
+      heroVideo.src = fullButton.dataset.fullSrc;
+      heroVideo.play().catch(() => {});
+    });
+  }
+
+  // Abschnitte blenden beim Scrollen ein, Karten nacheinander
+  const groups = [
+    ['.lp-section-head, .lp-videogruss-copy, .lp-videogruss-visual, .lp-founder-copy, .lp-founder-photos, .lp-mascot-copy, .lp-mascot-stage, .lp-phone, .lp-table-wrap, .lp-partner-teaser, .lp-closing > div', 0],
+    ['.lp-feature-grid article', .08], ['.lp-step-list li', .1], ['.lp-mosaic img', .08], ['.lp-faq details', .05], ['.lp-trust li', .06], ['.lp-checks li', .08]
+  ];
+  if (!reduceMotion && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('is-visible');
+      observer.unobserve(entry.target);
+    }), { rootMargin: '0px 0px -8% 0px', threshold: .12 });
+    for (const [selector, step] of groups) {
+      document.querySelectorAll(selector).forEach((node, index) => {
+        node.classList.add('lp-reveal');
+        if (step) node.style.setProperty('--lp-delay', `${(index % 6) * step}s`);
+        observer.observe(node);
+      });
+    }
+  }
+
+  // Sanftes Mitlaufen: Bilder und Überschriften bewegen sich beim Scrollen leicht gegeneinander
+  if (reduceMotion) return;
+  const layers = [
+    ['.lp-mosaic img:nth-child(odd)', -0.03], ['.lp-mosaic img:nth-child(even)', 0.03],
+    ['.lp-founder-photos img:first-child', -0.05], ['.lp-founder-photos img:last-child', 0.06],
+    ['.lp-videogruss-visual img', -0.04], ['.lp-section-head h2', 0.03]
+  ].flatMap(([selector, speed]) => [...document.querySelectorAll(selector)].map(node => { node.dataset.lpParallax = ''; return { node, speed }; }));
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const middle = window.innerHeight / 2;
+    for (const { node, speed } of layers) {
+      const rect = node.getBoundingClientRect();
+      if (rect.bottom < -200 || rect.top > window.innerHeight + 200) continue;
+      const offset = (rect.top + rect.height / 2 - middle) * speed;
+      node.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
+    }
+  };
+  window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
+})();
