@@ -245,8 +245,8 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
         `Direkter Link für deine Kund:innen: ${baseUrl.origin}/?ref=${encodeURIComponent(next.referral_code)}`,
         'Wer den Link öffnet, sieht sofort, dass er über dich spart. Der Code wird automatisch übernommen.', '',
         'Vorlage zum Weitergeben (z. B. für Angebot oder Vertragsmail):', '---',
-        `Tipp für eure Gästefotos: Mit FinalSnap laden eure Gäste ihre Handyfotos per QR-Code in ein gemeinsames Album – ohne App und ohne Anmeldung. Mit meinem Code ${next.referral_code} spart ihr ${(REFERRAL_DISCOUNT_CENTS / 100).toFixed(2).replace('.', ',')} €: ${baseUrl.origin}/?ref=${encodeURIComponent(next.referral_code)}`, '---', '',
-        'Sobald jemand mit deinem Code bucht, sagen wir dir per E-Mail Bescheid.', '',
+        `Tipp für eure Gästefotos: Mit FinalSnap laden eure Gäste ihre Handyfotos per QR-Code in ein gemeinsames Album – ohne App und ohne Anmeldung. Mit meinem Code ${next.referral_code} spart ihr ${euroText(REFERRAL_DISCOUNT_CENTS)} auf euer erstes Album: ${baseUrl.origin}/?ref=${encodeURIComponent(next.referral_code)}`, '---', '',
+        'Sobald jemand mit deinem Code bucht, sagen wir dir per E-Mail Bescheid und du siehst, wie weit es noch bis zu deinem Gratis-Album ist.', '',
         'Danke, dass du FinalSnap unterstützt!', 'Matthias von FinalSnap'
       ].join('\n') });
     }
@@ -286,7 +286,7 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
       if (!partner?.email || partner.status === 'deleted' || ownPartner(partner, row.email)) continue;
       const r = rewardState(partner);
       const progress = r.successful % REFERRALS_PER_FREE_ALBUM === 0
-        ? [`Damit hast du ${r.available === 1 ? 'ein Gratis-Album' : `${r.available} Gratis-Alben`} gut. Antworte einfach auf diese E-Mail mit dem Kurznamen des Albums (für dich oder ein Paar, dem du es schenken möchtest), dann schalten wir es frei.`]
+        ? [`Damit hast du ${r.available === 1 ? 'ein Gratis-Album' : `${r.available} Gratis-Alben`} gut. Antworte einfach auf diese E-Mail (oder schreib an info@finalsnap.de) mit dem Kurznamen des Albums (für dich oder ein Paar, dem du es schenken möchtest), dann schalten wir es frei.`]
         : [`Noch ${r.untilNext} ${r.untilNext === 1 ? 'Empfehlung' : 'Empfehlungen'} bis zu deinem nächsten Gratis-Album.`];
       await notify({ to: partner.email, subject: 'Ein Paar hat mit deinem Code FinalSnap gebucht', text: [
         `Hallo ${partner.contact_name},`, '',
@@ -336,7 +336,10 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
   // Beim Anlegen einer Feier: optionaler Code und Location-PLZ.
   function applyToNewEvent(eventId, body) {
     const postcode = clean(body?.locationPostcode, 5);
-    const partner = body?.referralCode ? partnerByCode(normalizeCode(body.referralCode)) : null;
+    let partner = body?.referralCode ? partnerByCode(normalizeCode(body.referralCode)) : null;
+    // Rabatt gilt nur fürs erste Album: bei Konten mit bezahltem Album den Code nicht übernehmen.
+    const event = db.prepare('SELECT id, owner_id FROM events WHERE id=?').get(eventId);
+    if (partner && event && hasPaidAlbum(event)) partner = null;
     db.prepare('UPDATE events SET location_postcode=?, referral_partner_id=? WHERE id=?').run(validPostcode(postcode) ? postcode : null, partner?.id || null, eventId);
     return { referralApplied: !!partner };
   }

@@ -82,7 +82,7 @@ test('Partner-Ablauf von der Anmeldung bis zum Gratis-Album',async()=>{
   assert.equal(await webhook('checkout.session.completed',sessions.get(payment.stripe_session_id),`evt_dup_${payment.id}`),200);
   assert.equal(mails.filter(m=>/gebucht/.test(m.subject||'')).length,1);
   // Rabatt nur aufs erste Album: zweites Album desselben Paares kostet voll
-  assert.equal((await request('/api/events',{user:couple,method:'POST',body:{eventId:'paar-zweites',title:'Geburtstag',eventDate,referralCode:'SONNE10'}})).status,201);
+  const second=await request('/api/events',{user:couple,method:'POST',body:{eventId:'paar-zweites',title:'Geburtstag',eventDate,referralCode:'SONNE10'}});assert.equal(second.status,201);assert.equal(second.data.referralApplied,false);
   assert.equal((await request('/api/events',{user:couple})).data.events.find(e=>e.id==='paar-zweites').priceCents,4990);
   assert.equal((await request('/api/event/paar-zweites/referral',{user:couple,method:'POST',body:{code:'SONNE10'}})).status,409);
   // 6. Zwei weitere Paare -> Gratis-Album verdient
