@@ -263,3 +263,12 @@
   .fs-consent__actions { gap: 8px; }
   .fs-consent__actions button { min-height: 36px; font-size: 13px; }
 }
+/* Erklärvideo oben: auf dem Handy erst Überschrift, dann Video, dann Text und Button */
+@media (max-width: 760px) {
+  .lp-video { display: flex; flex-direction: column; gap: 14px; }
+  .lp-video-copy { display: contents; }
+  .lp-video-copy .lp-eyebrow, .lp-video-copy h2 { order: -2; align-self: flex-start; }
+  .lp-video-copy h2 { margin: 0; }
+  .lp-video-frame { order: -1; align-self: center; }
+  .lp-video-copy p { margin: 0; }
+}
