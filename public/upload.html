@@ -8,6 +8,12 @@
   <!-- Gestaltet von Claude (25.11.2026). Ersetzt public/upload.html.
        Alle IDs, die upload.js und guest-access.js brauchen, sind unverändert vorhanden. -->
   <link rel="stylesheet" href="/fs-design.css" />
+  <!-- Album als App auf dem Home-Bildschirm (Manifest mit Gast-Link setzt guest-reminders-client.js) -->
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Fotoalbum" />
   <script src="/guest-access.js"></script>
 </head>
 <body class="fs-page">
@@ -94,5 +100,6 @@
 
   <script src="/upload.js"></script>
   <script src="/guest-experience.js"></script>
+  <script src="/guest-reminders-client.js"></script>
 </body>
 </html>
