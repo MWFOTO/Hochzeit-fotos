@@ -276,7 +276,7 @@
 /* 2026-12-19: Video statt Bild im Einstieg */
 .lp-hero-video { display: grid; justify-items: center; }
 .lp-hero-phone { position: relative; width: min(340px, 100%); padding: 10px; border-radius: 40px; background: #0b0c0f; box-shadow: 0 30px 80px #000a, inset 0 0 0 2px #2c3038; }
-.lp-hero-phone video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 31px; background: #000; }
+.lp-hero-phone video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 31px; background: #000; }
 .lp-hero-visual .lp-hero-phone video { box-shadow: none; }
 .lp-hero-sound { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); white-space: nowrap; min-height: 44px; padding: 10px 18px; border: 1px solid #ffffff40; border-radius: 999px; background: #10131acc; backdrop-filter: blur(8px); color: #fff; font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; transition: transform .2s ease, background .2s ease; }
 .lp-hero-sound:hover { background: #10131aee; transform: translateX(-50%) scale(1.04); }
