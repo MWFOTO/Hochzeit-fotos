@@ -42,3 +42,17 @@ test('supports original files with no EXIF GPS data without losing the file', as
   assert.deepEqual(await fs.readFile(prepared.originalPath),input);
   await removeGps(prepared.originalPath);
 });
+
+// iPhone-HEIC (HEVC): sharp kann es nicht selbst dekodieren. Beispieldatei z. B. examples/example.heic aus libheif,
+// Pfad per FINALSNAP_HEIC_SAMPLE setzen (wird nicht im Repo mitgeliefert).
+test('converts iPhone HEIC (HEVC) photos into JPEG previews and keeps the HEIC original', {skip: !process.env.FINALSNAP_HEIC_SAMPLE}, async () => {
+  await fs.mkdir(directory, {recursive:true});
+  const inputPath = path.join(directory, 'iphone.heic');
+  await fs.copyFile(process.env.FINALSNAP_HEIC_SAMPLE, inputPath);
+  const prepared = await preparePhoto({inputPath,outputDirectory:path.join(directory,'heic-event'),id:'heic-test',originalName:'IMG_0001.HEIC'});
+  assert.equal(prepared.originalMime, 'image/heic');
+  assert.equal(prepared.originalFilename, 'IMG_0001.heic');
+  assert.equal((await sharp(prepared.displayPath).metadata()).format, 'jpeg');
+  assert.equal((await sharp(prepared.thumbPath).metadata()).format, 'jpeg');
+  assert.ok(prepared.width > 0 && prepared.thumbWidth <= 480);
+});

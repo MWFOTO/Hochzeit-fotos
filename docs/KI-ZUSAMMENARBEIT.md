@@ -211,3 +211,9 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - 64/64 Tests grün (neu: `test/partner-journey.test.js`).
 - Modellwechsel (Entscheidung Matthias 19.12.2026, „keine Verdienplattform“): keine Geld-Provision, keine Auszahlungen mehr. Partner-Code = 10 € Rabatt (39,90 €) nur aufs erste bezahlte Album eines Kontos, auch für den Partner selbst. Je 3 Empfehlungen ein Gratis-Album, freizuschalten in `/ops/partners` (Tabelle `partner_rewards`). Texte auf Partnerseiten und Startseite angepasst. 64/64 Tests grün.
 - Textprüfung nach Livegang (Wunsch Matthias): Datenschutz (keine Provision mehr), Code-Box im Dashboard, Empfohlen-von-Leiste, Freischalt-Mail und Startseiten-FAQ sagen jetzt „10 € aufs erste Album“; Partnerverwaltung erklärt das Gratis-Album. Code wird bei Konten mit bereits bezahltem Album nicht mehr übernommen. 64/64 Tests grün.
+
+### 19.12.2026 – Claude – iPhone-HEIC-Uploads (Branch `claude/iphone-heic-upload`)
+- Fehler auf einer laufenden Feier: iPhone-Gäste konnten keine Fotos aus der Galerie hochladen. Ursache: iOS schickt HEIC (HEVC), die vorkompilierte sharp-Version hat keinen HEVC-Decoder („Support for this compression format has not been built in: HEVC“). Nicht durch die Änderungen vom 19.12. verursacht.
+- Fix: `photo-processing.js` dekodiert HEIC/HEVC mit `heic-decode` (libheif-js, WebAssembly) und erzeugt daraus Anzeige- und Vorschau-JPEG. Original bleibt HEIC (GPS entfernt).
+- Test mit echter HEIC-Datei nur bei gesetztem `FINALSNAP_HEIC_SAMPLE` (Beispieldatei nicht im Repo). 64/64 grün, 1 übersprungen.
+- Workaround bis Livegang: im iPhone-Fotoauswahlfenster „Optionen“ › „Kompatibelster“ oder „Foto aufnehmen“ nutzen.
