@@ -19,8 +19,12 @@ const PARTNER_CATEGORIES = {
   styling: 'Styling, Haare & Make-up',
   other: 'Weitere Dienstleister'
 };
-const REFERRAL_DISCOUNT_CENTS = 500;
-const PARTNER_COMMISSION_CENTS = 1000;
+// Modell (Matthias, 19.12.2026): kein Geld für Partner. Wer mit einem Partner-Code kommt, spart einmalig
+// 10 € auf das erste eigene Album (auch der Partner selbst). Für je 3 Paare, die mit dem Code buchen,
+// bekommt der Partner ein Album geschenkt (für sich oder zum Verschenken).
+const REFERRAL_DISCOUNT_CENTS = 1000;
+const REFERRALS_PER_FREE_ALBUM = 3;
+const euroText = cents => `${(cents / 100).toFixed(2).replace('.', ',')} €`;
 const LIMITS = { company:80, contactName:80, email:120, phone:40, website:200, description:600, city:60 };
 
 const clean = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -60,9 +64,17 @@ function setupPartnerTables(db) {
   const columns = new Set(db.prepare('PRAGMA table_info(events)').all().map(x => x.name));
   for (const [name, type] of Object.entries({ referral_partner_id: 'TEXT', location_postcode: 'TEXT' }))
     if (!columns.has(name)) db.exec(`ALTER TABLE events ADD COLUMN ${name} ${type}`);
+  if (!columns.has('partner_notified_at')) {
+    db.exec('ALTER TABLE events ADD COLUMN partner_notified_at INTEGER');
+    // Bestehende Buchungen nicht nachträglich melden.
+    db.prepare('UPDATE events SET partner_notified_at=? WHERE referral_partner_id IS NOT NULL').run(Date.now());
+  }
+  db.exec(`CREATE TABLE IF NOT EXISTS partner_rewards (
+    event_id TEXT PRIMARY KEY, partner_id TEXT NOT NULL, actor_email TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS partner_rewards_partner ON partner_rewards(partner_id,created_at);`);
 }
 
-function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, loginRequired, owner, partnerAdminRequired, adminEmails, basePriceCents }) {
+function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, loginRequired, owner, partnerAdminRequired, adminEmails, basePriceCents, unlockFreeEvent }) {
   setupPartnerTables(db);
   const signupLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false });
   const referralLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false });
@@ -70,10 +82,24 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
 
   const partnerById = id => db.prepare('SELECT * FROM partners WHERE id=?').get(id);
   const partnerByCode = code => validCode(code) ? db.prepare("SELECT * FROM partners WHERE referral_code=? AND status='approved'").get(code) : null;
+  const ownPartner = (partner, email) => !!partner && !!email && partner.email === String(email).toLowerCase();
+  // Erfolgreiche Empfehlungen: bezahlte Alben anderer Personen mit dem Code (eigene Nutzung zählt nicht).
+  const referralsOf = partnerId => db.prepare(`SELECT e.id event_id, e.event_date, e.email, p.status, p.paid_at
+    FROM events e JOIN payments p ON p.event_id=e.id
+    WHERE e.referral_partner_id=? AND p.paid_at IS NOT NULL ORDER BY p.paid_at DESC`).all(partnerId);
+  function rewardState(partner) {
+    const rows = referralsOf(partner.id).map(r => ({ ...r, own: ownPartner(partner, r.email) }));
+    const successful = rows.filter(r => !r.own && r.status === 'paid').length;
+    const earned = Math.floor(successful / REFERRALS_PER_FREE_ALBUM);
+    const redeemed = db.prepare('SELECT event_id, created_at FROM partner_rewards WHERE partner_id=? ORDER BY created_at DESC').all(partner.id);
+    return { rows, successful, earned, redeemed, available: Math.max(0, earned - redeemed.length), untilNext: REFERRALS_PER_FREE_ALBUM - (successful % REFERRALS_PER_FREE_ALBUM) };
+  }
+  // Rabatt nur auf das erste bezahlte Album eines Kontos.
+  const hasPaidAlbum = event => !!db.prepare("SELECT 1 FROM events e JOIN payments p ON p.event_id=e.id WHERE e.owner_id=? AND e.id<>? AND p.paid_at IS NOT NULL LIMIT 1").get(event.owner_id, event.id);
   const eventPriceCents = event => {
     if (!event?.referral_partner_id) return basePriceCents;
     const partner = db.prepare("SELECT status FROM partners WHERE id=?").get(event.referral_partner_id);
-    return partner?.status === 'approved' ? basePriceCents - REFERRAL_DISCOUNT_CENTS : basePriceCents;
+    return partner?.status === 'approved' && !hasPaidAlbum(event) ? basePriceCents - REFERRAL_DISCOUNT_CENTS : basePriceCents;
   };
   const publicPartner = p => ({
     id: p.id, slug: p.slug, company: p.company, category: p.category, categoryLabel: PARTNER_CATEGORIES[p.category] || PARTNER_CATEGORIES.other,
@@ -124,6 +150,13 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
     res.type('webp').set('Cache-Control', 'public, max-age=86400').send(partner.logo);
   });
 
+  // Für die Startseite: Wer hat das Paar geschickt? (nur Firmenname, keine Kontaktdaten)
+  app.get('/api/partners/code/:code', referralLimit, (req, res) => {
+    const partner = partnerByCode(normalizeCode(req.params.code));
+    if (!partner) return fail(res, 404, 'Diesen Empfehlungs-Code kennen wir nicht.');
+    res.json({ code: partner.referral_code, company: partner.company, categoryLabel: PARTNER_CATEGORIES[partner.category] || PARTNER_CATEGORIES.other, discountCents: REFERRAL_DISCOUNT_CENTS, priceCents: basePriceCents - REFERRAL_DISCOUNT_CENTS, basePriceCents });
+  });
+
   app.post('/api/partners/signup', signupLimit, (req, res, next) => logoUpload(req, res, err => err ? fail(res, 400, err.code === 'LIMIT_FILE_SIZE' ? 'Das Logo darf höchstens 4 MB groß sein.' : 'Die Anmeldung konnte nicht gelesen werden.') : next()), wrap(async (req, res) => {
     const body = req.body || {};
     if (clean(body.website_confirm, 20)) return res.status(201).json({ success: true });
@@ -149,6 +182,14 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
     db.prepare(`INSERT INTO partners (id,slug,company,category,contact_name,email,phone,website,postcode,city,regions,description,logo,status,premium,consent_at,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',0,?,?,?)`).run(id, uniqueSlug(data.company, data.city), data.company, data.category, data.contactName, data.email, data.phone, website || '', data.postcode, data.city, parseRegions(body.regions, data.postcode).join(','), data.description, logo, now, now, now);
     for (const to of adminEmails) await notify({ to, subject: `Neue Partner-Anmeldung: ${data.company}`, text: [`${data.company} (${PARTNER_CATEGORIES[data.category]}) aus ${data.postcode} ${data.city} möchte Partner werden.`, `Ansprechperson: ${data.contactName}, ${data.email}`, '', `Prüfen und freigeben: ${baseUrl.origin}/ops/partners`].join('\n') });
+    await notify({ to: data.email, subject: 'Deine FinalSnap-Partner-Anmeldung ist angekommen', text: [
+      `Hallo ${data.contactName},`, '',
+      `danke, dass du FinalSnap unterstützen möchtest! Deine Anmeldung für „${data.company}“ ist bei uns angekommen.`,
+      'Wir schauen sie uns persönlich an, meist innerhalb von zwei Werktagen. Sobald dein Eintrag freigeschaltet ist, bekommst du eine E-Mail mit deinem persönlichen Code und einem Link für deine Paare.',
+      `Mit dem Code sparen deine Paare ${euroText(REFERRAL_DISCOUNT_CENTS)} auf ihr erstes Album – und du selbst auch, wenn du dein erstes eigenes Album anlegst.`, '',
+      'Fragen? Antworte einfach auf diese E-Mail oder schreib an info@finalsnap.de.', '',
+      'Viele Grüße', 'Matthias von FinalSnap'
+    ].join('\n') });
     res.status(201).json({ success: true, message: 'Danke! Wir prüfen deine Anmeldung und melden uns per E-Mail, sobald dein Eintrag freigeschaltet ist.' });
   }));
 
@@ -159,9 +200,13 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
       SUM(CASE WHEN p.status='paid' THEN 1 ELSE 0 END) paid
       FROM events e LEFT JOIN payments p ON p.event_id=e.id WHERE e.referral_partner_id IS NOT NULL GROUP BY e.referral_partner_id`).all();
     const byId = new Map(stats.map(s => [s.id, s]));
-    res.json({ categories: PARTNER_CATEGORIES, commissionCents: PARTNER_COMMISSION_CENTS, discountCents: REFERRAL_DISCOUNT_CENTS, partners: rows.map(p => {
+    res.json({ categories: PARTNER_CATEGORIES, referralsPerFreeAlbum: REFERRALS_PER_FREE_ALBUM, discountCents: REFERRAL_DISCOUNT_CENTS, partners: rows.map(p => {
       const s = byId.get(p.id) || { referred: 0, paid: 0 };
-      return { ...publicPartner(p), logoUrl: p.logo ? `/api/admin/partners/${encodeURIComponent(p.id)}/logo?v=${p.updated_at}` : null, contactName: p.contact_name, email: p.email, phone: p.phone, status: p.status, referralCode: p.referral_code, createdAt: p.created_at, approvedAt: p.approved_at, referred: Number(s.referred || 0), paid: Number(s.paid || 0), commissionCents: Number(s.paid || 0) * PARTNER_COMMISSION_CENTS };
+      const r = rewardState(p);
+      return { ...publicPartner(p), logoUrl: p.logo ? `/api/admin/partners/${encodeURIComponent(p.id)}/logo?v=${p.updated_at}` : null, contactName: p.contact_name, email: p.email, phone: p.phone, status: p.status, referralCode: p.referral_code, createdAt: p.created_at, approvedAt: p.approved_at, referred: Number(s.referred || 0), paid: Number(s.paid || 0),
+        successful: r.successful, freeAlbumsEarned: r.earned, freeAlbumsAvailable: r.available, untilNextFreeAlbum: r.untilNext,
+        bookings: r.rows.map(b => ({ eventId: b.event_id, eventDate: b.event_date, paidAt: b.paid_at, status: b.status, own: b.own })),
+        rewards: r.redeemed.map(x => ({ eventId: x.event_id, createdAt: x.created_at })) };
     }) });
   });
   app.get('/api/admin/partners/:partnerId/logo', partnerAdminRequired, (req, res) => {
@@ -195,13 +240,63 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
         `Hallo ${partner.contact_name},`, '',
         `dein Eintrag „${partner.company}“ ist jetzt im FinalSnap-Partnerverzeichnis sichtbar:`, `${baseUrl.origin}/partner?plz=${partner.postcode}`, '',
         `Dein persönlicher Empfehlungs-Code: ${next.referral_code}`,
-        `Paare sparen damit ${(REFERRAL_DISCOUNT_CENTS / 100).toFixed(2).replace('.', ',')} € auf ihr FinalSnap-Album. Für jede bezahlte Buchung mit deinem Code erhältst du ${(PARTNER_COMMISSION_CENTS / 100).toFixed(2).replace('.', ',')} € Provision.`,
-        `Direkter Link für deine Kund:innen: ${baseUrl.origin}/?ref=${encodeURIComponent(next.referral_code)}`, '',
-        'Viele Grüße', 'FinalSnap'
+        `Deine Paare sparen damit ${euroText(REFERRAL_DISCOUNT_CENTS)} auf ihr erstes FinalSnap-Album. Du selbst übrigens auch: Gib den Code einfach bei deinem ersten eigenen Album ein.`,
+        `Als Dankeschön schenken wir dir für je ${REFERRALS_PER_FREE_ALBUM} Paare, die mit deinem Code buchen, ein Album – für deine eigene Feier oder zum Verschenken an ein Paar.`,
+        `Direkter Link für deine Kund:innen: ${baseUrl.origin}/?ref=${encodeURIComponent(next.referral_code)}`,
+        'Wer den Link öffnet, sieht sofort, dass er über dich spart. Der Code wird automatisch übernommen.', '',
+        'Vorlage zum Weitergeben (z. B. für Angebot oder Vertragsmail):', '---',
+        `Tipp für eure Gästefotos: Mit FinalSnap laden eure Gäste ihre Handyfotos per QR-Code in ein gemeinsames Album – ohne App und ohne Anmeldung. Mit meinem Code ${next.referral_code} spart ihr ${(REFERRAL_DISCOUNT_CENTS / 100).toFixed(2).replace('.', ',')} €: ${baseUrl.origin}/?ref=${encodeURIComponent(next.referral_code)}`, '---', '',
+        'Sobald jemand mit deinem Code bucht, sagen wir dir per E-Mail Bescheid.', '',
+        'Danke, dass du FinalSnap unterstützt!', 'Matthias von FinalSnap'
       ].join('\n') });
     }
     res.json({ success: true });
   }));
+  // Gratis-Album einlösen: ein bestehendes, noch nicht bezahltes Album wird ohne Zahlung freigeschaltet.
+  app.post('/api/admin/partners/:partnerId/rewards', partnerAdminRequired, wrap(async (req, res) => {
+    const partner = partnerById(req.params.partnerId);
+    if (!partner || partner.status === 'deleted') return fail(res, 404, 'Partner nicht gefunden.');
+    const eventId = String(req.body?.eventId || '').trim().toLowerCase();
+    let error = null;
+    db.transaction(() => {
+      if (rewardState(partner).available < 1) { error = [409, 'Dieser Partner hat gerade kein Gratis-Album verfügbar.']; return; }
+      const event = db.prepare('SELECT * FROM events WHERE id=?').get(eventId);
+      if (!event || event.deleted_at) { error = [404, 'Album nicht gefunden. Bitte den Kurznamen aus dem Album-Link angeben.']; return; }
+      if (!['pending', 'trial'].includes(event.status)) { error = [409, 'Dieses Album ist schon freigeschaltet oder beendet.']; return; }
+      if (db.prepare("SELECT 1 FROM payments p JOIN payment_attempts a ON a.payment_id=p.id WHERE p.event_id=? AND a.status IN ('open','creating','complete')").get(event.id)) { error = [409, 'Für dieses Album läuft gerade eine Zahlung. Bitte später erneut versuchen.']; return; }
+      if (!unlockFreeEvent(event)) { error = [409, 'Das Album konnte nicht freigeschaltet werden.']; return; }
+      db.prepare('INSERT INTO partner_rewards (event_id,partner_id,actor_email,created_at) VALUES (?,?,?,?)').run(event.id, partner.id, String(req.user?.email || ''), Date.now());
+    })();
+    if (error) return fail(res, error[0], error[1]);
+    if (partner.email) await notify({ to: partner.email, subject: 'Dein Gratis-Album ist freigeschaltet', text: [
+      `Hallo ${partner.contact_name},`, '',
+      `danke für deine Empfehlungen! Das Album „${eventId}“ ist jetzt ohne Kosten freigeschaltet, mit allen Funktionen.`, '',
+      'Viele Grüße', 'Matthias von FinalSnap'
+    ].join('\n') });
+    res.status(201).json({ success: true, eventId });
+  }));
+
+  // Nach einer bezahlten Buchung den Partner informieren (ohne Daten des Paares).
+  async function flushBookingNotifications() {
+    const rows = db.prepare(`SELECT e.id, e.email, e.referral_partner_id FROM events e JOIN payments p ON p.event_id=e.id
+      WHERE e.referral_partner_id IS NOT NULL AND e.partner_notified_at IS NULL AND p.status='paid' LIMIT 20`).all();
+    for (const row of rows) {
+      if (!db.prepare('UPDATE events SET partner_notified_at=? WHERE id=? AND partner_notified_at IS NULL').run(Date.now(), row.id).changes) continue;
+      const partner = partnerById(row.referral_partner_id);
+      if (!partner?.email || partner.status === 'deleted' || ownPartner(partner, row.email)) continue;
+      const r = rewardState(partner);
+      const progress = r.successful % REFERRALS_PER_FREE_ALBUM === 0
+        ? [`Damit hast du ${r.available === 1 ? 'ein Gratis-Album' : `${r.available} Gratis-Alben`} gut. Antworte einfach auf diese E-Mail mit dem Kurznamen des Albums (für dich oder ein Paar, dem du es schenken möchtest), dann schalten wir es frei.`]
+        : [`Noch ${r.untilNext} ${r.untilNext === 1 ? 'Empfehlung' : 'Empfehlungen'} bis zu deinem nächsten Gratis-Album.`];
+      await notify({ to: partner.email, subject: 'Ein Paar hat mit deinem Code FinalSnap gebucht', text: [
+        `Hallo ${partner.contact_name},`, '',
+        `gerade hat ein Paar mit deinem Code ${partner.referral_code} FinalSnap gebucht. Danke für deine Empfehlung!`,
+        `Das war Empfehlung Nr. ${r.successful} über dich.`, '', ...progress, '',
+        'Viele Grüße', 'Matthias von FinalSnap'
+      ].join('\n') });
+    }
+  }
+
   app.delete('/api/admin/partners/:partnerId', partnerAdminRequired, (req, res) => {
     const partner = partnerById(req.params.partnerId);
     if (!partner) return fail(res, 404, 'Partner nicht gefunden.');
@@ -233,8 +328,9 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
     if (!code) { db.prepare('UPDATE events SET referral_partner_id=NULL WHERE id=?').run(e.id); return res.json({ success: true, referral: null, priceCents: basePriceCents }); }
     const partner = partnerByCode(code);
     if (!partner) return fail(res, 404, 'Diesen Empfehlungs-Code kennen wir nicht. Bitte prüfe die Schreibweise.');
+    if (hasPaidAlbum(e)) return fail(res, 409, 'Der Code gilt nur für das erste Album. Ihr habt schon ein Album bezahlt.');
     db.prepare('UPDATE events SET referral_partner_id=? WHERE id=?').run(partner.id, e.id);
-    res.json({ success: true, referral: { company: partner.company, code: partner.referral_code }, priceCents: basePriceCents - REFERRAL_DISCOUNT_CENTS });
+    res.json({ success: true, referral: { company: partner.company, code: partner.referral_code }, priceCents: eventPriceCents({ ...e, referral_partner_id: partner.id }) });
   });
 
   // Beim Anlegen einer Feier: optionaler Code und Location-PLZ.
@@ -245,7 +341,7 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
     return { referralApplied: !!partner };
   }
 
-  return { eventPriceCents, applyToNewEvent, categories: PARTNER_CATEGORIES };
+  return { eventPriceCents, applyToNewEvent, flushBookingNotifications, categories: PARTNER_CATEGORIES };
 }
 
-module.exports = { createPartnerProgram, PARTNER_CATEGORIES, REFERRAL_DISCOUNT_CENTS, PARTNER_COMMISSION_CENTS, parseRegions };
+module.exports = { createPartnerProgram, PARTNER_CATEGORIES, REFERRAL_DISCOUNT_CENTS, REFERRALS_PER_FREE_ALBUM, parseRegions };

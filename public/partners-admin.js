@@ -24,9 +24,17 @@
     if (p.website) { const a = el('a', p.website); a.href = p.website; a.target = '_blank'; a.rel = 'noopener nofollow'; row('Webseite', a); }
     row('Angemeldet', new Date(p.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }));
     if (p.referralCode) row('Empfehlungs-Code', p.referralCode);
-    row('Vermittelt', `${p.referred} Alben angelegt · ${p.paid} bezahlt · Provision ${euro(p.commissionCents)}`);
+    row('Vermittelt', `${p.referred} Alben angelegt · ${p.paid} bezahlt`);
+    if (p.successful || p.freeAlbumsEarned) row('Gratis-Alben', `${p.successful} erfolgreiche Empfehlung(en) · ${p.freeAlbumsEarned} verdient · ${p.freeAlbumsAvailable} verfügbar · noch ${p.untilNextFreeAlbum} bis zum nächsten`);
     body.append(dl);
-    if (p.description) body.append(el('p', p.description));
+    if (p.bookings?.length || p.rewards?.length) {
+      const list = el('details'); list.append(el('summary', `Buchungen mit Code (${p.bookings.length})`));
+      const ul = el('ul', undefined, 'partner-bookings');
+      for (const b of p.bookings) ul.append(el('li', `${b.eventId} · bezahlt ${b.paidAt ? new Date(b.paidAt).toLocaleDateString('de-DE') : '–'}${b.eventDate ? ` · Feier ${new Date(b.eventDate).toLocaleDateString('de-DE')}` : ''}${b.own ? ' · eigenes Album (zählt nicht)' : b.status !== 'paid' ? ' · erstattet (zählt nicht)' : ''}`));
+      list.append(ul);
+      if (p.rewards?.length) { list.append(el('strong', 'Eingelöste Gratis-Alben')); const pl = el('ul', undefined, 'partner-bookings'); for (const x of p.rewards) pl.append(el('li', `${new Date(x.createdAt).toLocaleDateString('de-DE')} · ${x.eventId}`)); list.append(pl); }
+      body.append(list);
+    }
     const edit = el('details'); edit.append(el('summary', 'Bearbeiten'));
     const form = el('form', undefined, 'partner-admin-edit');
     const field = (label, value, name) => { const l = el('label', label); const i = el('input'); i.name = name; i.value = value || ''; l.append(i); form.append(l); return i; };
@@ -39,6 +47,7 @@
     const button = (text, cls, fn) => { const b = el('button', text, cls); b.type = 'button'; b.addEventListener('click', fn); actions.append(b); };
     if (p.status !== 'approved') button('Freigeben', 'primary', () => change(p.id, { status: 'approved' }));
     if (p.status !== 'rejected') button(p.status === 'approved' ? 'Aus Verzeichnis nehmen' : 'Ablehnen', 'secondary', () => change(p.id, { status: 'rejected' }));
+    if (p.freeAlbumsAvailable > 0) button('Gratis-Album freischalten', 'primary', () => reward(p));
     button(p.premium ? 'Premium entfernen' : 'Als Premium markieren', 'secondary', () => change(p.id, { premium: !p.premium }));
     button('Löschen', 'danger', () => erase(p));
     body.append(actions); card.append(body); return card;
@@ -51,12 +60,17 @@
     for (const p of shown) root.append(render(p));
   }
   async function change(id, body) { try { await api(`/api/admin/partners/${encodeURIComponent(id)}`, 'PATCH', body); await load(); status.textContent = 'Gespeichert.'; } catch (error) { status.textContent = error.message; } }
+  async function reward(p) {
+    const eventId = prompt(`Gratis-Album für „${p.company}“ freischalten (${p.freeAlbumsAvailable} verfügbar).\nKurzname des Albums (aus dem Album-Link, z. B. hochzeit-anna-ben):`, '');
+    if (!eventId || !eventId.trim()) return;
+    try { await api(`/api/admin/partners/${encodeURIComponent(p.id)}/rewards`, 'POST', { eventId: eventId.trim() }); await load(); status.textContent = `Album „${eventId.trim()}“ ist freigeschaltet. Der Partner wurde per E-Mail informiert.`; } catch (error) { status.textContent = error.message; }
+  }
   async function erase(p) { if (!confirm(`„${p.company}“ endgültig löschen? Kontaktdaten, Logo und Beschreibung werden entfernt.`)) return; try { await api(`/api/admin/partners/${encodeURIComponent(p.id)}`, 'DELETE'); await load(); } catch (error) { status.textContent = error.message; } }
   async function load() {
     try {
       info = await api('/api/admin/partners'); partners = info.partners;
-      const count = s => partners.filter(p => p.status === s).length; const open = partners.reduce((sum, p) => sum + p.commissionCents, 0);
-      summary.textContent = `${count('approved')} freigeschaltet · ${count('pending')} warten auf Prüfung · Rabatt für Kund:innen ${euro(info.discountCents)} · Provision ${euro(info.commissionCents)} pro bezahlter Buchung · Provision gesamt ${euro(open)}`;
+      const count = s => partners.filter(p => p.status === s).length; const free = partners.reduce((sum, p) => sum + (p.freeAlbumsAvailable || 0), 0);
+      summary.textContent = `${count('approved')} freigeschaltet · ${count('pending')} warten auf Prüfung · Rabatt aufs erste Album ${euro(info.discountCents)} · je ${info.referralsPerFreeAlbum || 3} Empfehlungen ein Gratis-Album · ${free} Gratis-Album/-Alben offen`;
       document.querySelector('[data-filter="pending"]').textContent = `Warten auf Prüfung (${count('pending')})`;
       draw();
     } catch (error) { status.textContent = error.message; }
