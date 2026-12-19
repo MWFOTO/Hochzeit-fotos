@@ -182,3 +182,8 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 
 ### 19.12.2026 · Claude · Branch `claude/erklaervideo-oben`
 - Erklärvideo direkt unter die Vertrauensleiste verschoben (Wunsch Matthias), auf dem Handy Überschrift → Video → Text → Button „25 Fotos kostenlos testen“. Hero-Link „Erklärvideo ansehen (43 Sek.)“ springt zu `#video`. 58/58 Tests grün.
+
+### 19.12.2026 · Claude · Branch `claude/startseite-bewegung`
+- Einstieg: Erklärvideo statt Bild. Stummer 12-Sekunden-Ausschnitt (`animations/finalsnap-erklaervideo-teaser.mp4`, 0,7 MB, in die Whitelist eingetragen) läuft automatisch im Handy-Rahmen, Button „Ganzes Video mit Ton“ lädt das volle Video. Separater Videoabschnitt entfernt.
+- Bewegung (landing.js/landing.css): Einblenden beim Scrollen, Karten nacheinander, sanftes Mitlaufen von Bildern und Überschriften, schwebende Hinweis-Kärtchen, Glanz auf dem Haupt-Button, Reaktion auf Tippen/Hover. Alles aus bei `prefers-reduced-motion`.
+- 58/58 Tests grün.

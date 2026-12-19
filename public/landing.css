@@ -272,3 +272,54 @@
   .lp-video-frame { order: -1; align-self: center; }
   .lp-video-copy p { margin: 0; }
 }
+
+/* 2026-12-19: Video statt Bild im Einstieg */
+.lp-hero-video { display: grid; justify-items: center; }
+.lp-hero-phone { position: relative; width: min(340px, 100%); padding: 10px; border-radius: 40px; background: #0b0c0f; box-shadow: 0 30px 80px #000a, inset 0 0 0 2px #2c3038; }
+.lp-hero-phone video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 31px; background: #000; }
+.lp-hero-visual .lp-hero-phone video { box-shadow: none; }
+.lp-hero-sound { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); white-space: nowrap; min-height: 44px; padding: 10px 18px; border: 1px solid #ffffff40; border-radius: 999px; background: #10131acc; backdrop-filter: blur(8px); color: #fff; font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; transition: transform .2s ease, background .2s ease; }
+.lp-hero-sound:hover { background: #10131aee; transform: translateX(-50%) scale(1.04); }
+.lp-hero-video.is-full .lp-hero-sound { display: none; }
+.lp-hero-video .lp-float-a { top: 10%; left: 2%; }
+.lp-hero-video .lp-float-b { bottom: 18%; right: 2%; }
+.lp-hero-video .lp-ai-note { margin-top: 12px; max-width: 340px; text-align: center; font-size: .78rem; color: var(--lp-muted); opacity: .75; }
+@media (max-width: 960px) {
+  .lp-hero-phone { width: min(300px, 78vw); }
+  .lp-hero-video .lp-float-a { left: 0; }
+  .lp-hero-video .lp-float-b { right: 0; }
+}
+
+/* 2026-12-19: Bewegung – Einblenden beim Scrollen, sanftes Mitlaufen, Reaktion auf Tippen */
+.lp-reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); transition-delay: var(--lp-delay, 0s); }
+.lp-reveal.is-visible { opacity: 1; transform: none; }
+.lp-float { animation: lp-bob 5s ease-in-out infinite; }
+.lp-float-b { animation-delay: -2.5s; }
+@keyframes lp-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+.lp .button, .lp-feature-grid article, .lp-step-list li, .lp-mosaic img, .lp-plan-grid .plan-card, .lp-faq details { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.lp .button:active { transform: scale(.96); }
+@media (hover: hover) {
+  .lp .button.primary:hover { transform: translateY(-2px); box-shadow: 0 14px 36px #49d5e855; }
+  .lp-feature-grid article:hover, .lp-step-list li:hover { transform: translateY(-4px); border-color: #49d5e855; box-shadow: 0 18px 40px #0006; }
+  .lp-mosaic img:hover { transform: scale(1.03); }
+}
+.lp-feature-grid article:active, .lp-step-list li:active { transform: scale(.98); }
+.lp-feature-grid article span { display: inline-block; transition: transform .4s cubic-bezier(.3,1.6,.5,1); }
+.lp-feature-grid article.is-visible span { animation: lp-pop .6s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(var(--lp-delay, 0s) + .2s); }
+@keyframes lp-pop { from { transform: scale(.4) rotate(-12deg); } to { transform: none; } }
+.lp-cta-main { position: relative; overflow: hidden; }
+.lp-cta-main::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, #ffffff66 50%, transparent 65%); transform: translateX(-120%); animation: lp-shine 4.5s ease-in-out 1.5s infinite; pointer-events: none; }
+@keyframes lp-shine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+[data-lp-parallax] { will-change: transform; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-reveal { opacity: 1; transform: none; transition: none; }
+  .lp-float, .lp-cta-main::after, .lp-feature-grid article.is-visible span { animation: none; }
+  [data-lp-parallax] { transform: none !important; }
+}
+.lp-hero-video .lp-hero-phone { width: min(300px, calc((100vh - 240px) * 9 / 16 + 20px)); min-width: 220px; }
+@media (max-width: 960px) { .lp-hero-video .lp-hero-phone { width: min(250px, 64vw); min-width: 0; } }
+@media (min-width: 961px) {
+  .lp-hero { align-items: start; padding-top: 40px; }
+  .lp-hero-copy { padding-top: 32px; }
+  .lp-hero-video .lp-hero-phone { width: min(300px, calc((100vh - 380px) * 9 / 16 + 20px)); }
+}
