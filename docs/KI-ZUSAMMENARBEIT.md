@@ -203,3 +203,9 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Neu: Hero und Einwilligungsleiste mobil (Leiste unten bündig, kompakter, „Details“ in der Zeile; kleine Handys bis 720 px Höhe mit kleinerer Überschrift) – bei 375×667 sind Überschrift, Test-Button und Preis über der Leiste sichtbar. Beispielzahlen „312 Fotos von 48 Gästen“ ersetzt, Handy-Attrappe als „Beispiel“ gekennzeichnet.
 - ZIP-Download: Gäste bekommen nur noch ihre eigenen Uploads, auch bei gemeinsamer Galerie (Test ergänzt). Stripe-Checkout nennt den Albumnamen („Album „…“ freischalten“, Test ergänzt). Tischkarten-Editor füllt den Albumnamen vor, wenn kein eigener Titel gespeichert ist.
 - Meta-Ereignis `Purchase` (Wert aus der Zahlung, EUR) auf `/success`, einmal pro Checkout-Sitzung; `/api/checkout/:id` liefert dafür `amountCents`, `/success` bekommt die Meta-CSP.
+
+### 19.12.2026 · Claude · Branch `claude/partnerprogramm`
+- Partner-Ablauf komplett getestet (Anmeldung → Freigabe → Paar über `?ref` → 44,90 € → Stripe-Webhook → Provision). Kernablauf funktionierte; es fehlten Auszahlung, Mails an Partner und Schutz gegen Eigen-Empfehlung.
+- Neu: Auszahlungen verbuchen in `/ops/partners` (fällig 14 Tage nach Zahlung, Buchungsliste, Hinweis bei Erstattung nach Auszahlung), Eingangsbestätigung für Partner, Buchungs-Mail an Partner, Dankes-Mail bei Auszahlung, Textvorlage in der Freischalt-Mail, eigener Code nicht einlösbar, „Empfohlen von …“-Leiste auf Startseite und Registrierung (`partner-ref.js`, in Whitelist).
+- Partnerseite `/partner/anmelden` überarbeitet: Nutzen für Paare zuerst, „So läuft es ab“, FAQ. „Provision“ in Texten → „Dankeschön“. Betrag (10 €) unverändert.
+- 64/64 Tests grün (neu: `test/partner-journey.test.js`).
