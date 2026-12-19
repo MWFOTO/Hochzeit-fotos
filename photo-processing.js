@@ -2,6 +2,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 const sharp = require('sharp');
 const {exiftool} = require('exiftool-vendored');
+const decodeHeic = require('heic-decode');
+
+// iPhone-Fotos kommen oft als HEIC (HEVC). Die vorkompilierte sharp-Version kann HEVC nicht
+// dekodieren (kein libde265), daher dekodieren wir solche Bilder mit libheif-js (WebAssembly).
+function needsHeicDecoder(metadata) {
+  return metadata.format === 'heif' && String(metadata.compression || '').toLowerCase() === 'hevc';
+}
+
+async function decodedSource(filePath) {
+  const {width, height, data} = await decodeHeic({buffer: await fs.promises.readFile(filePath)});
+  if (width * height > 40000000) throw new Error('Das Foto hat zu viele Pixel.');
+  // libheif wendet die Drehung aus dem HEIC-Container schon beim Dekodieren an.
+  return () => sharp(Buffer.from(data.buffer, data.byteOffset, data.byteLength), {raw: {width, height, channels: 4}});
+}
 
 const FORMATS = Object.freeze({
   jpeg: {extension: 'jpg', mime: 'image/jpeg'},
@@ -40,10 +54,13 @@ async function preparePhoto({inputPath, outputDirectory, id, originalName}) {
   try {
     await fs.promises.copyFile(inputPath, originalPath);
     await removeGps(originalPath);
-    const display = sharp(originalPath, {limitInputPixels: 40000000, animated: false}).rotate()
+    const fromOriginal = needsHeicDecoder(metadata)
+      ? await decodedSource(originalPath)
+      : () => sharp(originalPath, {limitInputPixels: 40000000, animated: false}).rotate();
+    const display = fromOriginal()
       .resize({width: 2560, height: 2560, fit: 'inside', withoutEnlargement: true})
       .jpeg({quality: 82, mozjpeg: true});
-    const thumbnail = sharp(originalPath, {limitInputPixels: 40000000, animated: false}).rotate()
+    const thumbnail = fromOriginal()
       .resize({width: 480, height: 480, fit: 'inside', withoutEnlargement: true})
       .jpeg({quality: 75, mozjpeg: true});
     const [displayInfo, thumbInfo] = await Promise.all([
