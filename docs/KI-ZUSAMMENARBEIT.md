@@ -179,3 +179,6 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Buchung auf dem Handy: große, umrandete Häkchen-Felder, Preis groß, Kauf-Button breit und hoch, Empfehlungs-Code eingeklappt, Überschrift „Paket & Buchung · Album buchen für …“.
 - Gästelink im Assistenten: Hinweis, dass der fertige Link einen Sicherheitscode enthält (der Kurzname allein öffnet das Album nicht).
 - 58/58 Tests grün.
+
+### 19.12.2026 · Claude · Branch `claude/erklaervideo-oben`
+- Erklärvideo direkt unter die Vertrauensleiste verschoben (Wunsch Matthias), auf dem Handy Überschrift → Video → Text → Button „25 Fotos kostenlos testen“. Hero-Link „Erklärvideo ansehen (43 Sek.)“ springt zu `#video`. 58/58 Tests grün.
