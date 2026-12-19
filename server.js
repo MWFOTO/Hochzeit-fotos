@@ -558,7 +558,7 @@ function createApp(options = {}) {
     // Organisers can switch both off in the extras.
     db.prepare('INSERT INTO events (id,email,plan,amount_cents,status,created_at,owner_id,title,event_date,guest_token,moderation,guestbook_moderation,expires_at,design_json,guests_see_all,video_greetings_enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,req.user.email,'event',plan.priceCents,'pending',Date.now(),req.user.id,title,eventDate,random(),req.body.moderation===true?1:0,req.body.guestbookModeration===false?0:1,expiresAt,JSON.stringify({occasion,theme,accent,title,occasionLabel}),req.body.sharedGallery===false?0:1,req.body.videoGreetings===false?0:1);
     if(trial)db.prepare("UPDATE events SET status='trial', trial_used=1 WHERE id=?").run(id);
-    const {referralApplied}=partnerProgram.applyToNewEvent(id,req.body,req.user.email);
+    const {referralApplied}=partnerProgram.applyToNewEvent(id,req.body);
     res.status(201).json({eventId:id,trial:!!trial,eventDate,referralApplied});
   });
   app.get('/api/event/:eventId/availability',(req,res)=>res.json({available:/^[a-z0-9][a-z0-9_-]{2,63}$/.test(req.params.eventId)&&!lookup(req.params.eventId)&&!fs.existsSync(path.join(root,req.params.eventId))}));
@@ -578,7 +578,9 @@ function createApp(options = {}) {
     if(!user?.email_verified_at||!partnerAdminEmails.has(String(req.user.email||'').toLowerCase()))return fail(res,403,'Kein Zugriff auf die Partnerverwaltung.');
     next();
   }
-  const partnerProgram=createPartnerProgram({app,db,cfg,baseUrl,mailer,fail,wrap,loginRequired,owner,partnerAdminRequired,adminEmails:[...partnerAdminEmails],basePriceCents:PLANS.event.priceCents});
+  const partnerProgram=createPartnerProgram({app,db,cfg,baseUrl,mailer,fail,wrap,loginRequired,owner,partnerAdminRequired,adminEmails:[...partnerAdminEmails],basePriceCents:PLANS.event.priceCents,
+    // Gratis-Album für Partner: wie bezahlt, aber ohne Zahlung (keine Rechnung, kein Stripe).
+    unlockFreeEvent:e=>db.prepare("UPDATE events SET status='paid',amount_cents=0,expires_at=? WHERE id=? AND status IN ('pending','trial') AND deleted_at IS NULL").run(e.event_date?eventDeadline(e.event_date):Date.now()+RETENTION_MS,e.id).changes===1});
   app.get('/ops/events',paymentAdminRequired,(req,res)=>res.sendFile(path.join(__dirname,'public','operations-admin.html')));
   app.get('/api/admin/upcoming-events',paymentAdminRequired,(req,res)=>{
     const parts=Object.fromEntries(berlinParts.formatToParts(new Date()).map(part=>[part.type,part.value]));

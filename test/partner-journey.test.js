@@ -1,5 +1,5 @@
 // Kompletter Partner-Ablauf wie im echten Betrieb: Anmeldung -> Freigabe -> Paar kommt über ?ref-Link
-// -> Album -> Stripe-Checkout -> Webhook "bezahlt" -> Provision in der Verwaltung -> Auszahlung verbuchen.
+// -> 10 € Rabatt aufs erste Album -> Stripe-Webhook "bezahlt" -> nach 3 Empfehlungen ein Gratis-Album für den Partner.
 const {test,after}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -48,7 +48,7 @@ async function bookAlbum(user,eventId,referralCode){
   return {payment:db.prepare('SELECT * FROM payments WHERE event_id=?').get(eventId),session};
 }
 
-test('Partner-Ablauf von der Anmeldung bis zur Auszahlung',async()=>{
+test('Partner-Ablauf von der Anmeldung bis zum Gratis-Album',async()=>{
   const admin=await register('admin@finalsnap.test');
   // 1. Anmeldung
   const form=new FormData();
@@ -60,50 +60,51 @@ test('Partner-Ablauf von der Anmeldung bis zur Auszahlung',async()=>{
   const partner=(await request('/api/admin/partners',{user:admin})).data.partners[0];
   assert.equal((await request(`/api/admin/partners/${partner.id}`,{user:admin,method:'PATCH',body:{status:'approved',referralCode:'SONNE10'}})).status,200);
   const welcome=mails.find(m=>m.to==='lea@studio.test'&&/freigeschaltet/.test(m.subject));
-  assert.ok(welcome.text.includes('SONNE10')&&welcome.text.includes('/?ref=SONNE10'));
-  // 3. Paar öffnet den Link: Startseite erkennt den Code
+  assert.ok(welcome.text.includes('SONNE10')&&welcome.text.includes('/?ref=SONNE10')&&welcome.text.includes('10,00 €')&&/je 3 Paare/.test(welcome.text));
+  assert.ok(!/Provision|Auszahlung/.test(welcome.text));
+  // 3. Startseite erkennt den Code
   const lookup=await request('/api/partners/code/sonne10');
-  assert.equal(lookup.status,200);assert.equal(lookup.data.company,'Studio Sonnenschein');assert.equal(lookup.data.discountCents,500);
+  assert.equal(lookup.status,200);assert.equal(lookup.data.company,'Studio Sonnenschein');assert.equal(lookup.data.priceCents,3990);
   assert.equal(lookup.data.email,undefined);
   assert.equal((await request('/api/partners/code/GIBTSNICHT')).status,404);
-  // 4. Paar bucht mit Code, Zahlung kommt per Webhook
+  // 4. Der Partner selbst spart auf sein erstes eigenes Album; zählt nicht als Empfehlung
+  const lea=await register('lea@studio.test');
+  assert.equal((await bookAlbum(lea,'lea-eigen','SONNE10')).payment.amount_cents,3990);
+  assert.ok(!mails.some(m=>m.to==='lea@studio.test'&&/gebucht/.test(m.subject)),'eigene Buchung löst keine Empfehlungs-Mail aus');
+  // 5. Paar bucht mit Code: 39,90 €
   const couple=await register('paar@example.test');
   const {payment}=await bookAlbum(couple,'hochzeit-sonne','SONNE10');
-  assert.equal(payment.amount_cents,4490);assert.equal(payment.status,'paid');
+  assert.equal(payment.amount_cents,3990);assert.equal(payment.status,'paid');
   const thanks=mails.find(m=>m.to==='lea@studio.test'&&/gebucht/.test(m.subject));
-  assert.ok(thanks,'Partner erfährt von der Buchung');
+  assert.ok(thanks&&/Noch 2 Empfehlungen/.test(thanks.text));
   assert.ok(!thanks.text.includes('paar@example.test'),'keine Daten des Paares');
   // Webhook doppelt zugestellt: keine zweite Mail
-  const before=mails.length;
   assert.equal(await webhook('checkout.session.completed',sessions.get(payment.stripe_session_id),`evt_dup_${payment.id}`),200);
-  assert.equal(mails.filter(m=>/gebucht/.test(m.subject||'')).length,1);assert.ok(mails.length>=before);
-  // Eigenen Code kann der Partner nicht selbst einlösen
-  const self=await register('lea@studio.test');
-  assert.equal((await request('/api/events',{user:self,method:'POST',body:{eventId:'lea-eigen',title:'Eigen',eventDate,referralCode:'SONNE10'}})).data.referralApplied,false);
-  assert.equal((await request('/api/event/lea-eigen/referral',{user:self,method:'POST',body:{code:'SONNE10'}})).status,409);
-  // 5. Verwaltung: Provision vorgemerkt, noch nicht fällig (Widerrufsfrist)
+  assert.equal(mails.filter(m=>/gebucht/.test(m.subject||'')).length,1);
+  // Rabatt nur aufs erste Album: zweites Album desselben Paares kostet voll
+  assert.equal((await request('/api/events',{user:couple,method:'POST',body:{eventId:'paar-zweites',title:'Geburtstag',eventDate,referralCode:'SONNE10'}})).status,201);
+  assert.equal((await request('/api/events',{user:couple})).data.events.find(e=>e.id==='paar-zweites').priceCents,4990);
+  assert.equal((await request('/api/event/paar-zweites/referral',{user:couple,method:'POST',body:{code:'SONNE10'}})).status,409);
+  // 6. Zwei weitere Paare -> Gratis-Album verdient
+  await bookAlbum(await register('paar2@example.test'),'hochzeit-zwei','SONNE10');
+  await bookAlbum(await register('paar3@example.test'),'hochzeit-drei','SONNE10');
+  assert.ok(mails.some(m=>m.to==='lea@studio.test'&&/ein Gratis-Album gut/.test(m.text)));
   let stats=(await request('/api/admin/partners',{user:admin})).data.partners[0];
-  assert.equal(stats.paid,1);assert.equal(stats.commissionCents,1000);assert.equal(stats.openCents,1000);assert.equal(stats.dueCents,0);assert.equal(stats.paidOutCents,0);
-  assert.equal(stats.bookings.length,1);assert.equal(stats.bookings[0].eventId,'hochzeit-sonne');
-  assert.equal((await request(`/api/admin/partners/${partner.id}/payouts`,{user:admin,method:'POST',body:{}})).status,409,'nichts fällig');
-  // 15 Tage später ist die Provision fällig
-  db.prepare('UPDATE payments SET paid_at=? WHERE id=?').run(Date.now()-15*86400000,payment.id);
-  // zweite Buchung, ganz frisch
-  await bookAlbum(couple,'zweite-feier','SONNE10');
+  assert.equal(stats.successful,3);assert.equal(stats.freeAlbumsEarned,1);assert.equal(stats.freeAlbumsAvailable,1);
+  assert.ok(stats.bookings.find(b=>b.eventId==='lea-eigen').own);
+  // 7. Gratis-Album einlösen (z. B. für ein Paar, dem Lea es schenkt)
+  const gift=await register('geschenk@example.test');
+  assert.equal((await request('/api/events',{user:gift,method:'POST',body:{eventId:'geschenk-album',title:'Hochzeit',eventDate}})).status,201);
+  assert.equal((await request(`/api/admin/partners/${partner.id}/rewards`,{user:gift,method:'POST',body:{eventId:'geschenk-album'}})).status,403);
+  assert.equal((await request(`/api/admin/partners/${partner.id}/rewards`,{user:admin,method:'POST',body:{eventId:'gibt-es-nicht'}})).status,404);
+  assert.equal((await request(`/api/admin/partners/${partner.id}/rewards`,{user:admin,method:'POST',body:{eventId:'hochzeit-drei'}})).status,409,'schon bezahlt');
+  assert.equal((await request(`/api/admin/partners/${partner.id}/rewards`,{user:admin,method:'POST',body:{eventId:'geschenk-album'}})).status,201);
+  const giftEvent=db.prepare('SELECT status,amount_cents,expires_at FROM events WHERE id=?').get('geschenk-album');
+  assert.equal(giftEvent.status,'paid');assert.equal(giftEvent.amount_cents,0);assert.ok(giftEvent.expires_at>Date.now()+60*86400000);
+  assert.ok(mails.some(m=>m.to==='lea@studio.test'&&/Gratis-Album ist freigeschaltet/.test(m.subject)));
   stats=(await request('/api/admin/partners',{user:admin})).data.partners[0];
-  assert.equal(stats.paid,2);assert.equal(stats.openCents,2000);assert.equal(stats.dueCents,1000);
-  // 6. Auszahlung verbuchen (keine echte Überweisung, nur Buchhaltung)
-  const owner=await register('kunde@example.test');
-  assert.equal((await request(`/api/admin/partners/${partner.id}/payouts`,{user:owner,method:'POST',body:{}})).status,403);
-  const payout=await request(`/api/admin/partners/${partner.id}/payouts`,{user:admin,method:'POST',body:{note:'Überweisung Dezember'}});
-  assert.equal(payout.status,201);assert.equal(payout.data.amountCents,1000);assert.equal(payout.data.bookings,1);
-  assert.ok(mails.some(m=>m.to==='lea@studio.test'&&/Auszahlung|Dankeschön/.test(m.subject)&&m.text.includes('10,00')));
-  stats=(await request('/api/admin/partners',{user:admin})).data.partners[0];
-  assert.equal(stats.paidOutCents,1000);assert.equal(stats.openCents,1000);assert.equal(stats.dueCents,0);assert.equal(stats.payouts.length,1);
-  // Zweimal verbuchen geht nicht
-  assert.equal((await request(`/api/admin/partners/${partner.id}/payouts`,{user:admin,method:'POST',body:{}})).status,409);
-  // Erstattung der offenen Buchung: Provision entfällt
-  db.prepare("UPDATE payments SET status='refunded' WHERE event_id='zweite-feier'").run();
-  stats=(await request('/api/admin/partners',{user:admin})).data.partners[0];
-  assert.equal(stats.openCents,0);assert.equal(stats.paidOutCents,1000);
+  assert.equal(stats.freeAlbumsAvailable,0);assert.equal(stats.rewards.length,1);
+  assert.equal((await request(`/api/admin/partners/${partner.id}/rewards`,{user:admin,method:'POST',body:{eventId:'paar-zweites'}})).status,409,'kein weiteres verfügbar');
+  // Das Geschenk-Album ist im Konto aktiv
+  assert.equal((await request('/api/events',{user:gift})).data.events[0].status,'paid');
 });
