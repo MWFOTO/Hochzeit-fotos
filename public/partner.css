@@ -55,3 +55,17 @@
 .partner-admin-card{align-items:start}
 .partner-admin-card .partner-logo{width:140px}
 .partner-admin-card h2{margin:6px 0 4px}
+.partner-bookings{margin:8px 0 12px;padding-left:20px;font-size:.88rem;color:var(--color-muted)}
+.partner-bookings li{margin:2px 0}
+.partner-hero .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.partner-steps{margin:0 0 34px}
+.partner-steps h2,.partner-faq h2,.partner-form-title{font-size:1.4rem;margin:0 0 14px}
+.partner-steps ol{list-style:none;counter-reset:step;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:0;padding:0}
+.partner-steps li{counter-increment:step;display:grid;gap:6px;background:var(--panel,#2a2d34);border:1px solid var(--line);border-radius:18px;padding:20px 20px 20px 64px;position:relative}
+.partner-steps li::before{content:counter(step);position:absolute;left:20px;top:18px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--color-accent);color:#111a1d;font-weight:800}
+.partner-steps li span{font-size:.95rem;color:var(--color-muted)}
+#partner-form{scroll-margin-top:90px}
+.partner-faq{margin-top:40px;max-width:820px}
+.partner-faq details{border-bottom:1px solid var(--line);padding:12px 0}
+.partner-faq summary{cursor:pointer;font-weight:700}
+.partner-faq p{margin:8px 0 0}

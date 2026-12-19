@@ -378,7 +378,7 @@ function createApp(options = {}) {
     let event;
     try { event = stripe.webhooks.constructEvent(req.body,req.headers['stripe-signature'],cfg.STRIPE_WEBHOOK_SECRET); }
     catch { return fail(res,400,'Ungültige Webhook-Signatur.'); }
-    try { fulfill(event); await flushContractConfirmations(); await flushWithdrawalConfirmations(); await flushPaymentAlerts(); res.json({received:true}); }
+    try { fulfill(event); await flushContractConfirmations(); await flushWithdrawalConfirmations(); await flushPaymentAlerts(); await partnerProgram.flushBookingNotifications().catch(error=>console.error('Partner-Benachrichtigung:',error.message)); res.json({received:true}); }
     catch(err) { console.error('Webhook:',err.message); fail(res,500,'Zahlungsbestätigung konnte nicht verarbeitet werden.'); }
   });
   app.use(express.json({limit:'32kb'}));
@@ -558,7 +558,7 @@ function createApp(options = {}) {
     // Organisers can switch both off in the extras.
     db.prepare('INSERT INTO events (id,email,plan,amount_cents,status,created_at,owner_id,title,event_date,guest_token,moderation,guestbook_moderation,expires_at,design_json,guests_see_all,video_greetings_enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,req.user.email,'event',plan.priceCents,'pending',Date.now(),req.user.id,title,eventDate,random(),req.body.moderation===true?1:0,req.body.guestbookModeration===false?0:1,expiresAt,JSON.stringify({occasion,theme,accent,title,occasionLabel}),req.body.sharedGallery===false?0:1,req.body.videoGreetings===false?0:1);
     if(trial)db.prepare("UPDATE events SET status='trial', trial_used=1 WHERE id=?").run(id);
-    const {referralApplied}=partnerProgram.applyToNewEvent(id,req.body);
+    const {referralApplied}=partnerProgram.applyToNewEvent(id,req.body,req.user.email);
     res.status(201).json({eventId:id,trial:!!trial,eventDate,referralApplied});
   });
   app.get('/api/event/:eventId/availability',(req,res)=>res.json({available:/^[a-z0-9][a-z0-9_-]{2,63}$/.test(req.params.eventId)&&!lookup(req.params.eventId)&&!fs.existsSync(path.join(root,req.params.eventId))}));
@@ -1482,7 +1482,7 @@ function createApp(options = {}) {
     res.sendFile(path.join(pub,'video-grussbox.html'));
   });
   // Only intended public assets; source code and generic HTML routes cannot bypass guards.
-  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','photo-tasks.css','photo-tasks-admin.js','extras.js','extras.css','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','meta-pixel.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','guest-reminders-client.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
+  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','partner-ref.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','photo-tasks.css','photo-tasks-admin.js','extras.js','extras.css','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','meta-pixel.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','guest-reminders-client.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
   for(const file of ['hero-handy.webp','gast-filmt-tanz.webp','gaeste-oldtimer.webp','gast-handy-garten.webp','gaeste-gruppe.webp','paar-oldtimer.webp','ringe-haende.webp','gaestefoto-torte.webp','paar-nah.webp','braut-lacht.webp','paar-lacht.webp','paar-bruecke.webp']) app.get(`/landing-img/${file}`,(req,res)=>{res.set('Cache-Control','public, max-age=604800');res.sendFile(path.join(pub,'landing-img',file));});
   for(const file of ['qr-einladung.webp','fotos-sammeln.webp','live-diashow.webp','hochzeit-party.webp','geburtstag.webp','party.webp','why-finalsnap-poster.jpg']) app.get(`/preview-assets/${file}`,(req,res)=>res.sendFile(path.join(pub,'preview-assets',file)));
   for(const file of ['finalsnap-mascot-landscape-poster.jpg','finalsnap-mascot-landscape.mp4','finalsnap-erklaervideo.mp4','finalsnap-erklaervideo-poster.webp','finalsnap-erklaervideo-teaser.mp4','finalsnap-erklaervideo-web.mp4']) app.get(`/animations/${file}`,(req,res)=>res.sendFile(path.join(pub,'animations',file)));
