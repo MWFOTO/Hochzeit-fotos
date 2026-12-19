@@ -23,6 +23,8 @@ const { createEventUploadQueues } = require('./upload-queues');
 const { preparePhoto, originalKey } = require('./photo-processing');
 const photoTasks = require('./photo-tasks');
 const { createPartnerProgram } = require('./partners');
+const { createGuestReminders } = require('./guest-reminders');
+const webpush = require('web-push');
 const CARD_TEXT_LIMITS = { kicker:40, invite:120, backKicker:40, backInvite:120 };
 const scrypt = promisify(crypto.scrypt);
 const PLANS = { event:{label:'FinalSnap Fotoalbum',months:3,retentionDays:90,priceCents:4990}, '1m':{label:'1 Monat (alt)',months:1,priceCents:1900,legacy:true}, '3m':{label:'3 Monate (alt)',months:3,priceCents:2900,legacy:true}, '6m':{label:'6 Monate (alt)',months:6,priceCents:3900,legacy:true}, '12m':{label:'12 Monate (alt)',months:12,priceCents:5900,legacy:true} };
@@ -1209,6 +1211,43 @@ function createApp(options = {}) {
       : db.prepare('SELECT COUNT(*) count FROM photos WHERE event_id=? AND uploader_token_hash=?').get(req.event.id,req.guestTokenHash).count;
     res.json({title:req.event.title,eventDate:req.event.event_date,startsAt:startAt(req.event),expiresAt:req.event.event_date?retentionUntil(req.event):req.event.expires_at,retentionUntil:retentionUntil(req.event),readOnly:!active(req.event),moderation:!!req.event.moderation,guestbookModeration:!!req.event.guestbook_moderation,videoGreetings:videoAvailable&&!!req.event.video_greetings_enabled,guestbook:!!req.event.guestbook_enabled,photoTasks:!!req.event.photo_tasks_enabled,sharedGallery:!!req.event.guests_see_all,trial:req.event.status==='trial',preEventTest:req.event.status==='paid'&&startAt(req.event)>Date.now(),testMode:testMode(req.event),photoCount,photoLimit:eventPhotoLimit(req.event,cfg),storageBytes:Number(db.prepare('SELECT COALESCE(SUM(bytes),0) bytes FROM photos WHERE event_id=?').get(req.event.id).bytes),storageLimitBytes:eventStorageLimit(req.event,cfg),pilot:req.event.status==='pilot',canManage,design:publicDesign(req.event)});
   });
+  // Foto-Erinnerungen per Web-Push und Album als App auf dem Home-Bildschirm (ohne Konto)
+  const berlinDay=ms=>{const p=Object.fromEntries(berlinParts.formatToParts(new Date(ms)).map(part=>[part.type,part.value]));return `${p.year}-${p.month}-${p.day}`;};
+  const guestReminders=createGuestReminders({db,cfg,lookup,active,readable,webpush,sender:options.pushSender,anchorOf:(e,createdAt)=>berlinMidnight(e.event_date||berlinDay(createdAt||Date.now()))});
+  app.locals.guestReminders=guestReminders;
+  const reminderLimit=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-8',legacyHeaders:false});
+  app.get('/api/event/:eventId/reminders',access,(req,res)=>{
+    let publicKey=null;
+    try{publicKey=guestReminders.publicKey();}catch(error){console.error('Push-Schlüssel nicht verfügbar:',error.message);}
+    res.json({available:!!publicKey&&active(req.event),publicKey});
+  });
+  app.post('/api/event/:eventId/reminders',reminderLimit,access,(req,res)=>{
+    if(!active(req.event))return fail(res,409,'Für dieses Album sind keine Erinnerungen mehr möglich.');
+    const result=guestReminders.subscribe(req.event,req.guestTokenHash,req.body?.subscription);
+    if(result.error)return fail(res,400,result.error);
+    res.json({ok:true,nextAt:result.nextAt});
+  });
+  app.delete('/api/event/:eventId/reminders',reminderLimit,access,(req,res)=>{
+    guestReminders.unsubscribe(req.event,req.body?.endpoint);
+    res.json({ok:true});
+  });
+  app.get('/event/:eventId/manifest.webmanifest',access,(req,res)=>{
+    const id=encodeURIComponent(req.event.id),token=encodeURIComponent(req.event.guest_token);
+    const title=String(req.event.title||'Fotoalbum').slice(0,45);
+    res.type('application/manifest+json').send(JSON.stringify({
+      id:`/event/${id}`,name:`${title} · FinalSnap`,short_name:title.slice(0,12)||'Fotos',
+      description:'Fotos teilen und das Album ansehen.',lang:'de',
+      start_url:`/event/${id}?token=${token}&app=1`,scope:`/event/${id}`,display:'standalone',
+      background_color:'#1c1e23',theme_color:'#1c1e23',
+      icons:[{src:'/app-icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/app-icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},{src:'/app-icon-maskable-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]
+    }));
+  });
+  app.get('/sw.js',(req,res)=>{res.set('Service-Worker-Allowed','/event/');res.type('application/javascript');res.sendFile(path.join(pub,'sw.js'));});
+  for(const file of ['app-icon-192.png','app-icon-512.png','app-icon-maskable-512.png','apple-touch-icon.png'])app.get(`/${file}`,(req,res)=>{res.set('Cache-Control','public, max-age=604800');res.sendFile(path.join(pub,file));});
+  if(!options.disableReminderTimer){
+    app.locals.reminderTimer=setInterval(()=>{guestReminders.tick().catch(error=>console.error('Foto-Erinnerungen konnten nicht gesendet werden:',error.message));},60000);
+    app.locals.reminderTimer.unref();
+  }
   app.get('/api/event/:eventId/guestbook',access,(req,res)=>{
     if(!req.event.guestbook_enabled&&!own(req,req.event))return fail(res,404,'Das Gästebuch ist für diese Feier ausgeschaltet.');
     const entries=own(req,req.event)
@@ -1439,7 +1478,7 @@ function createApp(options = {}) {
     res.sendFile(path.join(pub,'video-grussbox.html'));
   });
   // Only intended public assets; source code and generic HTML routes cannot bypass guards.
-  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','photo-tasks.css','photo-tasks-admin.js','extras.js','extras.css','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','meta-pixel.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
+  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','photo-tasks.css','photo-tasks-admin.js','extras.js','extras.css','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','meta-pixel.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','guest-reminders-client.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
   for(const file of ['hero-handy.webp','gast-filmt-tanz.webp','gaeste-oldtimer.webp','gast-handy-garten.webp','gaeste-gruppe.webp','paar-oldtimer.webp','ringe-haende.webp','gaestefoto-torte.webp','paar-nah.webp','braut-lacht.webp','paar-lacht.webp','paar-bruecke.webp']) app.get(`/landing-img/${file}`,(req,res)=>{res.set('Cache-Control','public, max-age=604800');res.sendFile(path.join(pub,'landing-img',file));});
   for(const file of ['qr-einladung.webp','fotos-sammeln.webp','live-diashow.webp','hochzeit-party.webp','geburtstag.webp','party.webp','why-finalsnap-poster.jpg']) app.get(`/preview-assets/${file}`,(req,res)=>res.sendFile(path.join(pub,'preview-assets',file)));
   for(const file of ['finalsnap-mascot-landscape-poster.jpg','finalsnap-mascot-landscape.mp4','finalsnap-erklaervideo.mp4','finalsnap-erklaervideo-poster.webp','finalsnap-erklaervideo-teaser.mp4']) app.get(`/animations/${file}`,(req,res)=>res.sendFile(path.join(pub,'animations',file)));

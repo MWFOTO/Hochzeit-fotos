@@ -187,3 +187,10 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Einstieg: Erklärvideo statt Bild. Stummer 12-Sekunden-Ausschnitt (`animations/finalsnap-erklaervideo-teaser.mp4`, 0,7 MB, in die Whitelist eingetragen) läuft automatisch im Handy-Rahmen, Button „Ganzes Video mit Ton“ lädt das volle Video. Separater Videoabschnitt entfernt.
 - Bewegung (landing.js/landing.css): Einblenden beim Scrollen, Karten nacheinander, sanftes Mitlaufen von Bildern und Überschriften, schwebende Hinweis-Kärtchen, Glanz auf dem Haupt-Button, Reaktion auf Tippen/Hover. Alles aus bei `prefers-reduced-motion`.
 - 58/58 Tests grün.
+
+### 19.12.2026 · Claude · Branch `claude/gaeste-erinnerungen`
+- Foto-Erinnerungen für Gäste ohne Konto (Wunsch Matthias): Web-Push über `web-push` (neue Abhängigkeit). Server: `guest-reminders.js`, Routen `GET/POST/DELETE /api/event/:id/reminders` (Gast-Token wie überall), Tabellen `push_subscriptions` und `app_settings`. VAPID-Schlüssel kommen aus `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` oder werden beim ersten Aufruf erzeugt und in der Datenbank gespeichert (nicht wechseln, sonst sind alle Abos ungültig). Nur echte Push-Dienste (Google, Apple, Mozilla, Microsoft) als Ziel erlaubt.
+- Zeitplan (Berlin): am Veranstaltungstag 13–02 Uhr unregelmäßig alle 50–110 Min., höchstens 5; Folgetag 10:30–12 Uhr; drei Tage später 18–20 Uhr; danach wird das Abo gelöscht. Timer läuft minütlich im Server.
+- Album als App: `/event/:id/manifest.webmanifest` (mit Gast-Link als Start-URL), `/sw.js` (nur Push, kein Cache), App-Icons. Karte im Album (`public/guest-reminders-client.js`): Android „Erinnerungen erlauben“ + „Album als App speichern“, iPhone Anleitung „Zum Home-Bildschirm“ (Push auf dem iPhone nur aus der Home-Bildschirm-App). Solange das Album offen ist: kleine Erinnerung alle 15–27 Min. ohne Upload und beim Zurückkehren nach 20 Min.
+- Datenschutz um Abschnitt „Foto-Erinnerungen per Push-Nachricht“ ergänzt.
+- 63/63 Tests grün (neu: `test/guest-reminders.test.js`). Lokal mit Chrome (Android- und iPhone-Ansicht) geprüft; echte Zustellung nur auf einem Handy testbar.
