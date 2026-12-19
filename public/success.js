@@ -23,6 +23,14 @@ const params = new URLSearchParams(window.location.search);
           const base = window.location.origin;
           const eventId = data.eventId;
           statusText.textContent = `Euer Event "${eventId}" ist aktiv!`;
+          // Meta-Ereignis „Purchase“ genau einmal pro Zahlung (nur mit Einwilligung, siehe meta-pixel.js)
+          const purchaseKey = `fs_purchase_${sessionId}`;
+          try {
+            if (data.amountCents && !localStorage.getItem(purchaseKey)) {
+              localStorage.setItem(purchaseKey, '1');
+              window.finalsnapMeta?.track('Purchase', { value: data.amountCents / 100, currency: 'EUR', content_name: 'FinalSnap Album' });
+            }
+          } catch {}
           pendingMsg.style.display = 'none';
           linkList.style.display = 'block';
           linkList.replaceChildren();

@@ -724,7 +724,9 @@ function createApp(options = {}) {
       attempt=db.prepare('SELECT * FROM payment_attempts WHERE id=?').get(id);
     }
     const taxEnabled=String(cfg.STRIPE_TAX_ENABLED||'0')==='1';
-    const priceData={currency:'eur',unit_amount:payment.amount_cents,tax_behavior:'inclusive',product_data:{name:PLANS.event.label}};
+    // Albumname im Stripe-Checkout, damit klar ist, welches Album freigeschaltet wird
+    const albumName=String(e.title&&e.title!=='Veranstaltung'?e.title:e.id).replace(/\s+/g,' ').trim().slice(0,80);
+    const priceData={currency:'eur',unit_amount:payment.amount_cents,tax_behavior:'inclusive',product_data:{name:`Album „${albumName}“ freischalten`,description:PLANS.event.label}};
     const productTaxCode=String(cfg.STRIPE_PRODUCT_TAX_CODE||'').trim();
     if(taxEnabled&&!productTaxCode)return fail(res,503,'Die Steuerkategorie für den Checkout ist noch nicht eingerichtet.');
     if(taxEnabled)priceData.product_data.tax_code=productTaxCode;
@@ -768,7 +770,7 @@ function createApp(options = {}) {
     const payment=db.prepare('SELECT * FROM payments WHERE event_id=?').get(e.id);
     const attempt=db.prepare('SELECT status FROM payment_attempts WHERE stripe_session_id=?').get(req.params.sessionId);
     const status=['refunded','disputed_lost'].includes(payment?.status)?'refunded':payment?.status==='disputed'?'disputed':['expired','failed'].includes(attempt?.status)?'retry_available':payment?.status==='paid'?'paid':e.status;
-    res.json({eventId:e.id,status,retryAvailable:status==='retry_available',expiresAt:e.event_date?retentionUntil(e):e.expires_at});
+    res.json({eventId:e.id,status,retryAvailable:status==='retry_available',expiresAt:e.event_date?retentionUntil(e):e.expires_at,amountCents:payment?.amount_cents||null});
   });
   function access(req,res,next) {
     const e=lookup(req.params.eventId);
@@ -1310,11 +1312,13 @@ function createApp(options = {}) {
     db.prepare('DELETE FROM photos WHERE id=?').run(p.id);res.json({success:true});
   }));
   app.get('/api/event/:eventId/download',access,wrap(async(req,res)=>{
-    const photos=own(req,req.event)
+    // Komplett-Download nur für die Gastgeber; Gäste bekommen nur ihre eigenen Uploads als ZIP
+    const isOwner=own(req,req.event);
+    const photos=isOwner
       ? db.prepare('SELECT * FROM photos WHERE event_id=?').all(req.event.id)
-      : guestPhotos(req);
+      : db.prepare('SELECT * FROM photos WHERE event_id=? AND approved=1 AND uploader_token_hash=? ORDER BY created_at,id').all(req.event.id,req.guestTokenHash);
     if(!photos.length) return req.accepts(['html','json'])==='html'
-      ? friendlyPage(res,404,'Noch keine Fotos','Sobald Fotos hochgeladen sind, könnt ihr sie hier als ZIP herunterladen.',[['Zurück zur Galerie',`/event/${encodeURIComponent(req.event.id)}/gallery${req.query.token?`?token=${encodeURIComponent(req.query.token)}`:''}`,true]])
+      ? friendlyPage(res,404,'Noch keine Fotos',isOwner?'Sobald Fotos hochgeladen sind, könnt ihr sie hier als ZIP herunterladen.':'Sobald du selbst Fotos hochgeladen hast, kannst du sie hier als ZIP herunterladen.',[['Zurück zur Galerie',`/event/${encodeURIComponent(req.event.id)}/gallery${req.query.token?`?token=${encodeURIComponent(req.query.token)}`:''}`,true]])
       : fail(res,404,'Keine Fotos vorhanden.');
     res.attachment(`event-${req.event.id}-fotos.zip`);
     const archive=new archiver.ZipArchive({store:true});
@@ -1439,7 +1443,7 @@ function createApp(options = {}) {
   app.get('/register',(req,res)=>{if(req.user)return res.redirect(['event','1m','3m','6m'].includes(req.query.plan)?`/dashboard?plan=${encodeURIComponent(req.query.plan)}`:'/dashboard');res.set('Content-Security-Policy',metaPagePolicy());res.sendFile(path.join(pub,'login.html'));});
   app.get('/login',(req,res)=>res.sendFile(path.join(pub,'login.html')));
   app.get('/dashboard',(req,res)=>{if(!req.user)return res.redirect('/login');if(!req.session.email_verified_at)return res.redirect('/verify-email?required=1');res.set('Content-Security-Policy',metaPagePolicy());sendPaymentPage(res,'dashboard.html');});
-  app.get('/success',(req,res)=>!req.user?res.redirect('/login'):!req.session.email_verified_at?res.redirect('/verify-email?required=1'):res.sendFile(path.join(pub,'success.html')));
+  app.get('/success',(req,res)=>!req.user?res.redirect('/login'):!req.session.email_verified_at?res.redirect('/verify-email?required=1'):(res.set('Content-Security-Policy',metaPagePolicy()),res.sendFile(path.join(pub,'success.html'))));
   app.locals.paymentAlertTimer=setInterval(()=>{flushPaymentAlerts().catch(error=>console.error('Zahlungsalarme konnten nicht verarbeitet werden:',error.message));flushContractConfirmations().catch(error=>console.error('Vertragsbestätigungen konnten nicht verarbeitet werden:',error.message));flushWithdrawalConfirmations().catch(error=>console.error('Widerrufsbestätigungen konnten nicht verarbeitet werden:',error.message));flushAccountDeletionConfirmations().catch(error=>console.error('Kontolöschungsbestätigungen konnten nicht verarbeitet werden:',error.message));},60000);app.locals.paymentAlertTimer.unref();
   app.get('/event/:eventId/admin',loginRequired,owner,(req,res)=>res.redirect('/dashboard'));
   app.get('/event/:eventId/design',loginRequired,owner,(req,res)=>{

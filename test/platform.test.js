@@ -297,6 +297,7 @@ test('Shared gallery switch and friendly album pages',async()=>{
   assert.equal((await request(`/api/event/birthday/info?token=${token}`,{guest:guestB})).data.sharedGallery,true);
   const shared=(await request(`/api/event/birthday/photos?token=${token}`,{guest:guestB})).data.photos;assert.equal(shared.length,approved);
   if(shared.length)assert.equal((await request(new URL(shared[0].thumbUrl,origin).pathname+new URL(shared[0].thumbUrl,origin).search+(shared[0].thumbUrl.includes('token=')?'':`${shared[0].thumbUrl.includes('?')?'&':'?'}token=${token}`),{guest:guestB})).status,200);
+  if(shared.length)assert.equal((await request(`/api/event/birthday/download?token=${token}`,{guest:guestB})).status,404,'Gäste bekommen auch bei gemeinsamer Galerie keinen Komplett-Download');
   const off=await request('/api/event/birthday/extras',{method:'PATCH',user,body:{sharedGallery:false}});assert.equal(off.data.page.sharedGallery,false);
   assert.equal((await request(`/api/event/birthday/photos?token=${token}`,{guest:guestB})).data.photos.length,mine);
   const html={Accept:'text/html'};
