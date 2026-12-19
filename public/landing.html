@@ -41,11 +41,11 @@
       </div>
       <figure class="lp-hero-visual lp-hero-video" id="video">
         <div class="lp-hero-phone">
-          <!-- Stummer 12-Sekunden-Ausschnitt startet sofort (≈ 0,7 MB); „Mit Ton ansehen“ lädt das ganze Video -->
+          <!-- Ganzes Erklärvideo (43 Sek., ≈ 2,4 MB) startet stumm, weil Browser Autoplay nur ohne Ton erlauben; „Ton an“ startet es von vorn mit Ton -->
           <video id="hero-video" autoplay muted loop playsinline preload="auto" poster="/animations/finalsnap-erklaervideo-poster.webp" width="540" height="960" aria-label="FinalSnap-Erklärvideo: Gäste teilen ihre Fotos per QR-Code">
-            <source src="/animations/finalsnap-erklaervideo-teaser.mp4" type="video/mp4">
+            <source src="/animations/finalsnap-erklaervideo-web.mp4" type="video/mp4">
           </video>
-          <button class="lp-hero-sound" id="hero-video-full" type="button" data-full-src="/animations/finalsnap-erklaervideo.mp4"><span aria-hidden="true">▶</span> Ganzes Video mit Ton · 43 Sek.</button>
+          <button class="lp-hero-sound" id="hero-video-full" type="button"><span aria-hidden="true">🔊</span> Mit Ton von vorn ansehen</button>
         </div>
         <div class="lp-float lp-float-a"><strong>+ 1 Foto</strong><span>gerade hochgeladen</span></div>
         <div class="lp-float lp-float-b"><strong>312 Fotos</strong><span>von 48 Gästen</span></div>

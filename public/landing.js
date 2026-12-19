@@ -264,7 +264,7 @@ if ('IntersectionObserver' in window) {
 (() => {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Einstiegsvideo: stummer Ausschnitt läuft automatisch, Button lädt das ganze Video mit Ton
+  // Einstiegsvideo: das ganze Erklärvideo läuft stumm automatisch, der Button startet es von vorn mit Ton
   const heroVideo = document.getElementById('hero-video');
   const fullButton = document.getElementById('hero-video-full');
   if (heroVideo) {
@@ -273,7 +273,7 @@ if ('IntersectionObserver' in window) {
     fullButton?.addEventListener('click', () => {
       heroVideo.closest('.lp-hero-video')?.classList.add('is-full');
       heroVideo.loop = false; heroVideo.muted = false; heroVideo.controls = true;
-      heroVideo.src = fullButton.dataset.fullSrc;
+      heroVideo.currentTime = 0;
       heroVideo.play().catch(() => {});
     });
   }
