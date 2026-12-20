@@ -221,7 +221,7 @@
             shareBody.append(field,actions,status);
           };
           renderShare(event.shareUrl);
-          photosSection.append(shareBox);
+          photoActions.after(shareBox);
         }
         if(!event.readOnly){
           const row=element('label');row.className='setting-switch';

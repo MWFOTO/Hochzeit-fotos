@@ -1305,7 +1305,30 @@ function createApp(options = {}) {
     if(variant==='original')res.attachment(p.original_filename||p.filename);
     if(photoStorage.mode==='local')return res.sendFile(path.join(root,e.id,filename));
     const stream=await photoStorage.getStream(e.id,filename);
+    // Bricht der Browser ab (z. B. beim schnellen Scrollen), den Speicher-Stream schließen, damit die Verbindung frei wird
+    res.on('close',()=>stream.destroy?.());
     stream.on('error',()=>res.destroy());stream.pipe(res);
+  }
+  // ZIP aus dem Speicher: Dateien nacheinander öffnen statt alle auf einmal, und bei Abbruch alles schließen
+  async function zipFromStorage(res,e,files,extra){
+    const archive=new archiver.ZipArchive({store:true});
+    let current=null,closed=false;
+    archive.on('error',()=>res.destroy());
+    res.on('close',()=>{closed=true;current?.destroy?.();archive.abort();});
+    archive.pipe(res);
+    for(const {filename,name} of files){
+      if(closed)return;
+      if(photoStorage.mode==='local'){archive.file(path.join(root,e.id,filename),{name});continue;}
+      current=await photoStorage.getStream(e.id,filename);
+      if(closed){current.destroy?.();return;}
+      const done=new Promise((resolve,reject)=>{archive.once('entry',resolve);archive.once('error',reject);current.once('error',reject);});
+      archive.append(current,{name});
+      try{await done;}catch{return res.destroy();}
+      current=null;
+    }
+    if(closed)return;
+    extra?.(archive);
+    archive.finalize();
   }
   app.patch('/api/event/:eventId/photos/:photoId',loginRequired,owner,(req,res)=>{
     if(typeof req.body.approved!=='boolean') return fail(res,400,'Freigabe muss true oder false sein.');
@@ -1329,15 +1352,7 @@ function createApp(options = {}) {
       ? friendlyPage(res,404,'Noch keine Fotos',isOwner?'Sobald Fotos hochgeladen sind, könnt ihr sie hier als ZIP herunterladen.':'Sobald du selbst Fotos hochgeladen hast, kannst du sie hier als ZIP herunterladen.',[['Zurück zur Galerie',`/event/${encodeURIComponent(req.event.id)}/gallery${req.query.token?`?token=${encodeURIComponent(req.query.token)}`:''}`,true]])
       : fail(res,404,'Keine Fotos vorhanden.');
     res.attachment(`event-${req.event.id}-fotos.zip`);
-    const archive=new archiver.ZipArchive({store:true});
-    archive.on('error',()=>res.destroy());res.on('close',()=>archive.abort());archive.pipe(res);
-    for(const p of photos) {
-      const filename=p.original_filename?originalKey(p):p.filename;
-      const archiveName=p.original_filename||p.filename;
-      if(photoStorage.mode==='local') archive.file(path.join(root,req.event.id,filename),{name:archiveName});
-      else archive.append(await photoStorage.getStream(req.event.id,filename),{name:archiveName});
-    }
-    archive.finalize();
+    await zipFromStorage(res,req.event,photos.map(p=>({filename:p.original_filename?originalKey(p):p.filename,name:p.original_filename||p.filename})));
   }));
   // Album teilen: Link für Mit-Gastgeber (z. B. die Geehrten, wenn jemand anderes das Album angelegt hat).
   // Zeigt alle freigegebenen Fotos, Videogrüße und Gästebuch, mit ZIP. Nur lesen, widerrufbar, endet mit dem Album.
@@ -1390,17 +1405,13 @@ function createApp(options = {}) {
     const e=req.event,photos=sharedPhotos(e),videos=sharedVideos(e),entries=sharedGuestbook(e);
     if(!photos.length&&!videos.length&&!entries.length)return fail(res,404,'Im Album ist noch nichts enthalten.');
     res.attachment(`${e.id}-album.zip`);
-    const archive=new archiver.ZipArchive({store:true});
-    archive.on('error',()=>res.destroy());res.on('close',()=>archive.abort());archive.pipe(res);
-    const add=async(filename,name)=>photoStorage.mode==='local'?archive.file(path.join(root,e.id,filename),{name}):archive.append(await photoStorage.getStream(e.id,filename),{name});
-    for(const p of photos)await add(p.original_filename?originalKey(p):p.filename,`Fotos/${p.original_filename||p.filename}`);
-    let n=0;for(const v of videos)await add(v.filename,`Videogruesse/Videogruss-${String(++n).padStart(2,'0')}.mp4`);
-    if(entries.length){
+    const files=[...photos.map(p=>({filename:p.original_filename?originalKey(p):p.filename,name:`Fotos/${p.original_filename||p.filename}`})),...videos.map((v,i)=>({filename:v.filename,name:`Videogruesse/Videogruss-${String(i+1).padStart(2,'0')}.mp4`}))];
+    await zipFromStorage(res,e,files,archive=>{
+      if(!entries.length)return;
       const when=ms=>new Date(ms).toLocaleString('de-DE',{timeZone:'Europe/Berlin',dateStyle:'medium',timeStyle:'short'});
       const text=`Gästebuch – ${e.title}\r\n\r\n`+entries.map(x=>`${x.name||'Gast'} (${when(x.createdAt)}):\r\n${x.message}\r\n`).join('\r\n');
       archive.append(Buffer.from('\ufeff'+text,'utf8'),{name:'Gaestebuch.txt'});
-    }
-    archive.finalize();
+    });
   }));
   async function erase(e) {
     if(isUploadBusy(e.id)) return false;
