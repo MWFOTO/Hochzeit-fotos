@@ -229,3 +229,6 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Fix: `sendPhoto()` schließt den Speicher-Stream, sobald die Antwort abbricht. S3-Client mit `socketTimeout` 60 s, `connectionTimeout` 5 s und 100 Verbindungen. ZIP-Downloads (`zipFromStorage()`) öffnen die Dateien nacheinander statt alle auf einmal und schließen bei Abbruch alles.
 - Dashboard: „Album mit Gastgebern teilen“ steht jetzt direkt unter den Foto-Knöpfen (vorher unter den Videogrüßen).
 - Test in `test/album-share.test.js` ergänzt. `npm test` grün.
+
+### 20.12.2026 · Claude · Branch `claude/datenschutz-hinweis`
+- Datenschutzseite: interner Hinweis „Noch offen sind insbesondere …“ am Ende von Abschnitt 8 entfernt (auf Wunsch von Matthias). Sonst keine Textänderung.
