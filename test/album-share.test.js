@@ -68,3 +68,37 @@ test('Album-Link für Mit-Gastgeber: Fotos, Videogrüße, Gästebuch, ZIP, Wider
     assert.equal((await call(`/api/album/party-40?key=${again}`)).status,404);
   }finally{server.close();db.close();fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('Speicher-Streams: ZIP öffnet Dateien nacheinander, abgebrochene Fotoabrufe geben die Verbindung frei',async()=>{
+  const {Readable,PassThrough}=require('node:stream');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'finalsnap-share-s3-'));
+  let open=0,maxOpen=0,destroyed=0;
+  const photoStorage={mode:'s3',check:async()=>{},deleteEvent:async()=>{},deletePhoto:async()=>{},getStream:async(eventId,filename)=>{
+    if(filename==='slow.jpg'){const s=new PassThrough();s.write('x');s.on('close',()=>destroyed++);return s;}
+    open++;maxOpen=Math.max(maxOpen,open);
+    const s=Readable.from([Buffer.from(`data-${filename}`)]);s.on('close',()=>open--);return s;
+  }};
+  const app=createApp({DB_PATH:path.join(root,'db.sqlite'),UPLOAD_DIR:path.join(root,'uploads'),BASE_URL:'http://localhost:3000',photoStorage,disableReminderTimer:true});
+  const db=app.locals.db,now=Date.now();
+  db.prepare('INSERT INTO users (id,email,password_hash,created_at,email_verified_at) VALUES (?,?,?,?,?)').run('owner','o@example.test','unused',1,now);
+  db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(crypto.createHash('sha256').update('a'.repeat(64)).digest('hex'),'owner','c'.repeat(64),now+86400000);
+  db.prepare("INSERT INTO events (id,email,plan,amount_cents,status,created_at,owner_id,title,event_date,guest_token,expires_at,share_token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run('s3-party','o@example.test','event',4990,'paid',now,'owner','S3',new Date(now+86400000).toISOString().slice(0,10),'g'.repeat(64),now+100*86400000,'k'.repeat(64));
+  for(let i=0;i<20;i++)db.prepare('INSERT INTO photos (id,event_id,filename,bytes,approved,created_at) VALUES (?,?,?,?,1,?)').run(`p${i}`,'s3-party',`p${i}.jpg`,10,now+i);
+  db.prepare("INSERT INTO events (id,email,plan,amount_cents,status,created_at,owner_id,title,event_date,guest_token,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").run('s3-slow','o@example.test','event',4990,'paid',now,'owner','Slow',new Date(now+86400000).toISOString().slice(0,10),'h'.repeat(64),now+100*86400000);
+  db.prepare('INSERT INTO photos (id,event_id,filename,bytes,approved,created_at) VALUES (?,?,?,?,0,?)').run('slow','s3-slow','slow.jpg',10,now+99);
+  const server=app.listen(0);await new Promise(resolve=>server.once('listening',resolve));
+  const base=`http://127.0.0.1:${server.address().port}`;
+  try{
+    const zip=await fetch(`${base}/api/album/s3-party/download?key=${'k'.repeat(64)}`);assert.equal(zip.status,200);
+    assert.equal(unzipNames(Buffer.from(await zip.arrayBuffer())).length,20);
+    assert.ok(maxOpen<=2,`Speicherverbindungen je ZIP nacheinander (max. offen: ${maxOpen})`);
+    const owner=await fetch(`${base}/api/event/s3-party/download`,{headers:{Cookie:`event_session=${'a'.repeat(64)}`}});
+    assert.equal(owner.status,200);assert.equal(unzipNames(Buffer.from(await owner.arrayBuffer())).length,20);
+    // Ein Foto, dessen Abruf der Browser abbricht, schließt den Speicher-Stream
+    const controller=new AbortController();
+    const response=await fetch(`${base}/uploads/s3-slow/slow.jpg`,{headers:{Cookie:`event_session=${'a'.repeat(64)}`},signal:controller.signal});
+    assert.equal(response.status,200);controller.abort();
+    for(let i=0;i<50&&!destroyed;i++)await new Promise(resolve=>setTimeout(resolve,10));
+    assert.equal(destroyed,1);
+  }finally{server.close();db.close();fs.rmSync(root,{recursive:true,force:true});}
+});

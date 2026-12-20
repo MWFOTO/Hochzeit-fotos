@@ -223,3 +223,9 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Gäste sehen weiterhin nur ihre eigenen Fotos; der Gästelink öffnet die Gastgeber-Ansicht nicht. Neuer Link macht den alten ungültig, „Link zurückziehen“ sperrt ihn sofort, mit Ablauf des Albums gilt er nicht mehr. `noindex`.
 - Routen: `GET/POST/DELETE /api/event/:id/share-link`, `GET /album/:id`, `GET /api/album/:id`, `…/photos/:photoId`, `…/videos/:videoId`, `…/download`. Foto- und Videoausgabe in `sendPhoto()`/`streamVideo()` zusammengefasst. Neue Dateien `public/share.html`, `public/share.js` (Whitelist ergänzt).
 - Test `test/album-share.test.js`. `npm test` grün.
+
+### 20.12.2026 · Claude · Branch `claude/fotos-haengen`
+- Fehler: Nach dem Öffnen der Galerie mit 129 Fotos luden keine Fotos mehr, `/ready` meldete 503. Ursache: Bricht der Browser einen Bildabruf ab, blieb der Stream aus dem Object Storage offen und hielt seine Verbindung fest. Nach ~50 solchen Abbrüchen war der Verbindungs-Pool des S3-Clients voll und jeder weitere Abruf (auch Uploads) hing.
+- Fix: `sendPhoto()` schließt den Speicher-Stream, sobald die Antwort abbricht. S3-Client mit `socketTimeout` 60 s, `connectionTimeout` 5 s und 100 Verbindungen. ZIP-Downloads (`zipFromStorage()`) öffnen die Dateien nacheinander statt alle auf einmal und schließen bei Abbruch alles.
+- Dashboard: „Album mit Gastgebern teilen“ steht jetzt direkt unter den Foto-Knöpfen (vorher unter den Videogrüßen).
+- Test in `test/album-share.test.js` ergänzt. `npm test` grün.

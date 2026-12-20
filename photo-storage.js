@@ -51,6 +51,9 @@ function createPhotoStorage(config = {}, dependencies = {}) {
     region: config.S3_REGION,
     requestChecksumCalculation: 'WHEN_REQUIRED',
     forcePathStyle: false,
+    // Verbindungen nie dauerhaft blockieren: Wer eine Antwort nicht abholt, gibt den Socket nach 60 s Stille frei.
+    // Sonst ist der Pool (Standard 50) nach vielen abgebrochenen Bildabrufen voll und jedes Foto hängt.
+    requestHandler: {connectionTimeout: 5000, socketTimeout: 60000, httpsAgent: {keepAlive: true, maxSockets: 100}},
     credentials: {
       accessKeyId: config.S3_ACCESS_KEY_ID,
       secretAccessKey: config.S3_SECRET_ACCESS_KEY,
