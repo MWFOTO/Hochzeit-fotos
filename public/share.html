@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1c1e23" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Euer Album</title>
+  <!-- Album teilen (20.12.2026, Claude): Ansicht für Mit-Gastgeber über /album/:id?key=… -->
+  <link rel="stylesheet" href="/fs-design.css" />
+  <style>
+    .fs-share__section { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+    .fs-share__section h2 { font-size: 1.25rem; margin: 8px 0 0; }
+    .fs-share__videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    .fs-share__video { display: flex; flex-direction: column; gap: 8px; }
+    .fs-share__video video { width: 100%; border-radius: 12px; background: #000; }
+    .fs-share__entry { padding: 14px 16px; border-radius: 12px; background: rgba(255,255,255,.06); text-align: left; }
+    .fs-share__entry p { margin: 4px 0 0; white-space: pre-wrap; }
+    .fs-share__note { font-size: .8rem; opacity: .75; max-width: 520px; }
+  </style>
+</head>
+<body class="fs-page fs-gallery-page">
+  <header class="site-header fs-header">
+    <a class="brand fs-logo" href="/" aria-label="FinalSnap Startseite">
+      <img src="/finalsnap-logo.webp" alt="FinalSnap" width="64" height="38" />
+    </a>
+  </header>
+
+  <main class="gallery-page fs-gallery">
+    <div class="gallery-header fs-gallery__head">
+      <span class="eyebrow fs-eyebrow">Euer Album</span>
+      <h1 class="event-title fs-title" id="share-title">Album wird geladen …</h1>
+      <p class="fs-lead">Hier findet ihr alle Fotos, Videogrüße und das Gästebuch eurer Feier. Mit einem Klick ladet ihr alles als ZIP herunter.</p>
+      <div class="actions fs-gallery__actions">
+        <a class="fs-btn fs-btn--primary" id="share-download" hidden>Alles als ZIP herunterladen</a>
+      </div>
+      <p id="share-count" class="fs-small" aria-live="polite"></p>
+      <p class="fs-share__note" id="share-retention"></p>
+    </div>
+
+    <div class="gallery-empty fs-gallery__empty" id="share-empty" hidden>Im Album ist noch nichts freigegeben.</div>
+
+    <section class="fs-share__section" id="share-photos" hidden>
+      <h2>Fotos</h2>
+      <div class="gallery-grid fs-gallery__grid" id="share-grid"></div>
+    </section>
+
+    <section class="fs-share__section" id="share-videos" hidden>
+      <h2>Videogrüße</h2>
+      <div class="fs-share__videos" id="share-video-list"></div>
+    </section>
+
+    <section class="fs-share__section" id="share-guestbook" hidden>
+      <h2>Gästebuch</h2>
+      <div id="share-entries"></div>
+    </section>
+  </main>
+
+  <div class="lightbox fs-lightbox" id="share-lightbox" role="dialog" aria-modal="true" aria-label="Foto in groß">
+    <img id="share-lightbox-img" src="" alt="Foto" />
+    <div class="lightbox-actions fs-lightbox__actions">
+      <button class="fs-btn fs-btn--secondary" id="share-prev" type="button" aria-label="Vorheriges Foto">‹</button>
+      <a class="fs-btn fs-btn--primary" id="share-lightbox-download" href="" download>Speichern</a>
+      <button class="fs-btn fs-btn--secondary" id="share-close" type="button">Schließen</button>
+      <button class="fs-btn fs-btn--secondary" id="share-next" type="button" aria-label="Nächstes Foto">›</button>
+    </div>
+  </div>
+
+  <footer class="legal-footer fs-footer">
+    <div class="fs-footer__brand">Fotos geteilt mit <img src="/finalsnap-logo.webp" alt="FinalSnap" width="54" height="32" /></div>
+    <div><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a> · <a href="mailto:info@finalsnap.de">Kontakt</a></div>
+  </footer>
+  <script src="/share.js"></script>
+</body>
+</html>

@@ -217,3 +217,9 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Fix: `photo-processing.js` dekodiert HEIC/HEVC mit `heic-decode` (libheif-js, WebAssembly) und erzeugt daraus Anzeige- und Vorschau-JPEG. Original bleibt HEIC (GPS entfernt).
 - Test mit echter HEIC-Datei nur bei gesetztem `FINALSNAP_HEIC_SAMPLE` (Beispieldatei nicht im Repo). 64/64 grün, 1 übersprungen.
 - Workaround bis Livegang: im iPhone-Fotoauswahlfenster „Optionen“ › „Kompatibelster“ oder „Foto aufnehmen“ nutzen.
+
+### 20.12.2026 · Claude · Branch `claude/album-teilen`
+- Neu: **Album mit Gastgebern teilen.** Im Dashboard unter „Fotos“ erstellt der Besitzer einen Album-Link (`/album/:id?key=…`, Spalte `events.share_token`). Wer den Link hat, sieht alle freigegebenen Fotos, alle Videogrüße und die freigegebenen Gästebucheinträge und lädt alles als ZIP (`Fotos/`, `Videogruesse/`, `Gaestebuch.txt`). Nur lesen, kein Verwalten.
+- Gäste sehen weiterhin nur ihre eigenen Fotos; der Gästelink öffnet die Gastgeber-Ansicht nicht. Neuer Link macht den alten ungültig, „Link zurückziehen“ sperrt ihn sofort, mit Ablauf des Albums gilt er nicht mehr. `noindex`.
+- Routen: `GET/POST/DELETE /api/event/:id/share-link`, `GET /album/:id`, `GET /api/album/:id`, `…/photos/:photoId`, `…/videos/:videoId`, `…/download`. Foto- und Videoausgabe in `sendPhoto()`/`streamVideo()` zusammengefasst. Neue Dateien `public/share.html`, `public/share.js` (Whitelist ergänzt).
+- Test `test/album-share.test.js`. `npm test` grün.
