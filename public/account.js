@@ -199,6 +199,30 @@
         if(Number(event.guestbook_enabled)!==0)link(photoActions,'Gästebuch lesen',`/event/${encodeURIComponent(event.id)}/guestbook`);
         link(accessActions,'Extras für eure Gäste',`/event/${encodeURIComponent(event.id)}/extras`);
         link(photoActions,'Alle Fotos herunterladen',`/api/event/${event.id}/download`);
+        // Album teilen: Link für Mit-Gastgeber mit allen Fotos, Videogrüßen, Gästebuch und ZIP (widerrufbar)
+        {
+          const shareBox=element('div');shareBox.className='setting-block share-album';
+          shareBox.append(element('h4','Album mit Gastgebern teilen'),element('p','Ihr habt die Feier für jemand anderen angelegt? Mit diesem Link sehen die Gastgeber alle freigegebenen Fotos, die Videogrüße und das Gästebuch und können alles als ZIP herunterladen. Nur für die Gastgeber gedacht, nicht für Gäste. Ihr könnt den Link jederzeit zurückziehen.'));
+          const shareBody=element('div');shareBox.append(shareBody);
+          const shareRoute=`/api/event/${encodeURIComponent(event.id)}/share-link`;
+          const renderShare=url=>{
+            shareBody.replaceChildren();
+            const actions=element('div');actions.className='actions';
+            if(!url){
+              button(actions,'Album-Link erstellen',async()=>{const data=await api(shareRoute,'POST');event.shareUrl=data.shareUrl;renderShare(data.shareUrl);});
+              shareBody.append(actions);return;
+            }
+            const field=element('input');field.type='text';field.readOnly=true;field.value=url;field.setAttribute('aria-label','Album-Link für die Gastgeber');field.addEventListener('focus',()=>field.select());
+            const status=element('p');status.className='setting-status';status.setAttribute('role','status');
+            button(actions,'Link kopieren',async()=>{try{await navigator.clipboard.writeText(url);}catch{field.select();document.execCommand?.('copy');}status.textContent='Link kopiert. Schick ihn z. B. per WhatsApp an die Gastgeber.';});
+            if(navigator.share)button(actions,'Teilen …',()=>navigator.share({title:event.title||'Euer Album',text:'Hier sind alle Fotos und Videogrüße eurer Feier:',url}).catch(()=>{}));
+            link(actions,'Ansehen',url);
+            button(actions,'Link zurückziehen',async()=>{if(!confirm('Link zurückziehen? Wer den Link hat, kann das Album danach nicht mehr öffnen.'))return;await api(shareRoute,'DELETE');event.shareUrl=null;renderShare(null);}).className='danger';
+            shareBody.append(field,actions,status);
+          };
+          renderShare(event.shareUrl);
+          photosSection.append(shareBox);
+        }
         if(!event.readOnly){
           const row=element('label');row.className='setting-switch';
           const text=element('span');text.append(element('strong','Fotos vorher prüfen'),element('small','Neue Fotos erscheinen erst im Album, wenn ihr sie freigegeben habt.'));
