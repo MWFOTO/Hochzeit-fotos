@@ -241,7 +241,7 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
         `dein Eintrag „${partner.company}“ ist jetzt im FinalSnap-Partnerverzeichnis sichtbar:`, `${baseUrl.origin}/partner?plz=${partner.postcode}`, '',
         `Dein persönlicher Empfehlungs-Code: ${next.referral_code}`,
         `Deine Paare sparen damit ${euroText(REFERRAL_DISCOUNT_CENTS)} auf ihr erstes FinalSnap-Album. Du selbst übrigens auch: Gib den Code einfach bei deinem ersten eigenen Album ein.`,
-        `Als Dankeschön schenken wir dir für je ${REFERRALS_PER_FREE_ALBUM} Paare, die mit deinem Code buchen, ein Album – für deine eigene Feier oder zum Verschenken an ein Paar.`,
+        `Als Dankeschön schenken wir dir für je ${REFERRALS_PER_FREE_ALBUM} Paare, die mit deinem Code buchen, ein Album – zum Verschenken an ein Paar oder für ein eigenes Event deines Unternehmens.`,
         `Direkter Link für deine Kund:innen: ${baseUrl.origin}/?ref=${encodeURIComponent(next.referral_code)}`,
         'Wer den Link öffnet, sieht sofort, dass er über dich spart. Der Code wird automatisch übernommen.', '',
         'Vorlage zum Weitergeben (z. B. für Angebot oder Vertragsmail):', '---',

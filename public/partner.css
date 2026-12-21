@@ -3,6 +3,7 @@
 .partner-hero{display:grid;gap:14px;max-width:760px;margin:20px 0 34px}
 .partner-hero h1{margin:6px 0}
 .partner-hero p{font-size:1.1rem;margin:0}
+.partner-hero p.partner-only-note{font-size:.98rem;border-left:4px solid #ffd23f;padding:8px 12px;background:#ffd23f1a;border-radius:8px}
 .partner-search{display:grid;grid-template-columns:minmax(140px,220px) minmax(180px,300px) auto;gap:14px;align-items:end;background:var(--panel,#2a2d34);border:1px solid var(--line);border-radius:20px;padding:20px 22px}
 .partner-search button{margin:0;justify-self:start;min-width:160px}
 .partner-status{margin:22px 0 8px;min-height:1.6em}
