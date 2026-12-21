@@ -102,6 +102,8 @@
       document.body.prepend(backdrop);
     }
 
+    renderKeepCard();
+
     var hero = $('fs-hero-img');
     if (hero && design.hasCover && typeof window.guestUrl === 'function') {
       hero.addEventListener('load', function () { hero.hidden = false; }, { once: true });
@@ -130,6 +132,117 @@
     new MutationObserver(move).observe(welcome, { childList: true });
     move();
   }
+
+  /* ---------- Link zur Feier sichern (21.12.2026) ----------
+   * Gäste haben nach der Feier oft keinen QR-Code mehr. Der Gästelink bleibt gültig,
+   * solange das Album offen ist: Hier können sie ihn sich selbst schicken oder kopieren. */
+  var SHARE_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="M16 6l-4-4-4 4"></path><path d="M12 2v13"></path></svg>';
+  var SAVED_KEY = 'fs-link-saved-' + eventId;
+  var guestPreview = new URLSearchParams(location.search).get('ansicht') === 'gast';
+
+  function guestLink() {
+    var token = new URLSearchParams(location.search).get('token');
+    if (!eventId || !token) return null;
+    return location.origin + '/event/' + encodeURIComponent(eventId) + '?token=' + encodeURIComponent(token);
+  }
+  function eventName() {
+    var design = (info && info.design) || {};
+    return String(design.title || (info && info.title) || 'unserer Feier').split('\n')[0];
+  }
+  function linkSaved() { try { return localStorage.getItem(SAVED_KEY) === '1'; } catch (e) { return false; } }
+  function markSaved() { try { localStorage.setItem(SAVED_KEY, '1'); } catch (e) { /* privater Modus */ } }
+  function keepLinkWanted() {
+    if (!info || info.readOnly || !guestLink()) return false;
+    if (info.canManage && !guestPreview) return false; // Veranstalter verschicken den Link im Dashboard
+    return !!($('upload-trigger') || $('upload-link'));
+  }
+
+  function copyLink(note, done) {
+    var url = guestLink();
+    var ok = function () {
+      markSaved();
+      if (note) { note.textContent = 'Link kopiert. Schick ihn dir z. B. per WhatsApp selbst oder speichere ihn in deinen Notizen.'; note.hidden = false; }
+      if (done) done();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(ok, function () { showField(); });
+    } else showField();
+    function showField() {
+      if (!note) return;
+      note.hidden = false;
+      note.replaceChildren(el('span', null, 'Halte den Link gedrückt und kopiere ihn:'));
+      var field = el('input', 'fs-keep__field');
+      field.value = url; field.readOnly = true; field.setAttribute('aria-label', 'Link zur Feier');
+      note.appendChild(field);
+      field.focus(); field.select();
+      markSaved();
+    }
+  }
+
+  function saveLink(note, done) {
+    var url = guestLink();
+    if (!url) return;
+    if (navigator.share) {
+      navigator.share({
+        title: eventName() + ' · FinalSnap',
+        text: 'Mein Link zur Feier „' + eventName() + '“. Hier kann ich jederzeit weitere Fotos ins Album hochladen:',
+        url: url
+      }).then(function () {
+        markSaved();
+        if (note) { note.textContent = 'Gesichert. Über diesen Link kommst du jederzeit zurück zur Feier.'; note.hidden = false; }
+        if (done) done();
+      }).catch(function (error) {
+        // Abbrechen im Teilen-Menü ist kein Fehler; sonst ersatzweise kopieren
+        if (!error || error.name !== 'AbortError') copyLink(note, done);
+      });
+    } else copyLink(note, done);
+  }
+
+  var keepCard = null;
+  function renderKeepCard() {
+    if (!keepLinkWanted()) { if (keepCard) keepCard.hidden = true; return; }
+    if (!keepCard) {
+      keepCard = el('section', 'fs-card fs-remind fs-keep');
+      keepCard.id = 'fs-keep-link';
+      keepCard.setAttribute('aria-label', 'Link zur Feier sichern');
+      var quota = $('fs-quota-slot');
+      var galleryActions = document.querySelector('.fs-gallery__actions');
+      if (quota && quota.parentNode) quota.parentNode.insertBefore(keepCard, quota.nextSibling);
+      else if (galleryActions && galleryActions.parentNode) galleryActions.parentNode.insertBefore(keepCard, galleryActions.nextSibling);
+      else return;
+    }
+    keepCard.replaceChildren();
+    var note = el('p', 'fs-small fs-remind__note');
+    note.hidden = true; note.setAttribute('role', 'status');
+    if (linkSaved()) {
+      keepCard.classList.add('fs-remind--on');
+      var row = el('div', 'fs-remind__row');
+      var text = el('p', 'fs-remind__status');
+      text.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>';
+      text.appendChild(document.createTextNode(' Link zur Feier gesichert. Damit kannst du auch morgen noch Fotos hochladen.'));
+      var again = el('button', 'fs-btn fs-btn--ghost fs-btn--small', 'Nochmal teilen');
+      again.type = 'button';
+      again.addEventListener('click', function () { saveLink(note); });
+      row.append(text, again);
+      keepCard.append(row, note);
+    } else {
+      keepCard.classList.remove('fs-remind--on');
+      keepCard.appendChild(el('h2', 'fs-remind__title', 'Morgen noch Fotos hochladen?'));
+      keepCard.appendChild(el('p', 'fs-remind__text', 'Sichere dir den Link zur Feier, z. B. per WhatsApp an dich selbst. Damit kommst du jederzeit zurück und kannst weitere Fotos teilen. Ohne App und ohne Konto.'));
+      var actions = el('div', 'fs-remind__actions');
+      var save = el('button', 'fs-btn fs-btn--primary fs-btn--block');
+      save.type = 'button';
+      save.innerHTML = SHARE_ICON + ' Event-Link sichern';
+      save.addEventListener('click', function () { saveLink(note, renderKeepCardSoon); });
+      var copy = el('button', 'fs-btn fs-btn--secondary fs-btn--block', 'Link kopieren');
+      copy.type = 'button';
+      copy.addEventListener('click', function () { copyLink(note); });
+      actions.append(save, copy);
+      keepCard.append(actions, note);
+    }
+    keepCard.hidden = false;
+  }
+  function renderKeepCardSoon() { setTimeout(renderKeepCard, 4000); }
 
   /* ---------- Danke-Moment ---------- */
   var overlay = null;
@@ -197,8 +310,24 @@
       : plural + ' jetzt im Album.';
     panel.appendChild(el('p', null, message));
 
+    // Genau jetzt passt der Hinweis am besten: Link sichern für weitere Fotos
+    if (keepLinkWanted() && !linkSaved()) {
+      var keep = el('div', 'fs-celebrate__keep');
+      keep.append(el('strong', null, 'Du hast morgen noch mehr Fotos?'), el('span', null, 'Sichere dir den Link zur Feier. Dann kannst du jederzeit weitere hochladen.'));
+      var keepNote = el('p', 'fs-small fs-remind__note');
+      keepNote.hidden = true; keepNote.setAttribute('role', 'status');
+      var keepButton = el('button', 'fs-btn fs-btn--primary fs-btn--block');
+      keepButton.type = 'button';
+      keepButton.innerHTML = SHARE_ICON + ' Event-Link sichern';
+      keepButton.addEventListener('click', function () {
+        saveLink(keepNote, function () { keepButton.hidden = true; renderKeepCard(); });
+      });
+      keep.append(keepButton, keepNote);
+      panel.appendChild(keep);
+    }
+
     var actions = el('div', 'fs-actions');
-    var again = el('button', 'fs-btn fs-btn--primary fs-btn--xl fs-btn--block', 'Noch ein Foto teilen');
+    var again = el('button', panel.querySelector('.fs-celebrate__keep') ? 'fs-btn fs-btn--secondary fs-btn--block' : 'fs-btn fs-btn--primary fs-btn--xl fs-btn--block', 'Noch ein Foto teilen');
     again.type = 'button';
     again.addEventListener('click', function () {
       closeCelebration();

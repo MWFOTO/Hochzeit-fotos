@@ -319,3 +319,41 @@ if ('IntersectionObserver' in window) {
   window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
   update();
 })();
+
+// Zuletzt besuchte Feier (21.12.2026): guest-access.js merkt sich auf dem Gerät, welche Feier ein Gast
+// über den QR-Code geöffnet hat. Wer am nächsten Tag finalsnap.de aufruft, kommt mit einem Tipp zurück.
+(() => {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('finalsnap_recent_events') || '[]'); } catch { return; }
+  list = (Array.isArray(list) ? list : []).filter(item => item && typeof item.id === 'string' && typeof item.url === 'string'
+    && item.url.startsWith(`${location.origin}/event/`) && Number(item.until) > Date.now()).slice(0, 3);
+  const main = document.querySelector('main');
+  if (!list.length || !main) return;
+  const box = document.createElement('section');
+  box.className = 'lp-recent';
+  box.setAttribute('aria-label', 'Zuletzt besuchte Feier');
+  const inner = document.createElement('div');
+  inner.className = 'lp-recent-inner';
+  const label = document.createElement('span');
+  label.className = 'lp-eyebrow';
+  label.textContent = list.length === 1 ? 'Zuletzt besuchte Feier' : 'Zuletzt besuchte Feiern';
+  inner.append(label);
+  for (const item of list) {
+    const row = document.createElement('div');
+    row.className = 'lp-recent-row';
+    const text = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = String(item.title || 'Eure Feier').slice(0, 120);
+    const hint = document.createElement('span');
+    hint.textContent = 'Du hast noch Fotos auf dem Handy? Lade sie direkt ins Album.';
+    text.append(title, hint);
+    const link = document.createElement('a');
+    link.className = 'button primary';
+    link.href = item.url;
+    link.textContent = 'Weitere Fotos hochladen';
+    row.append(text, link);
+    inner.append(row);
+  }
+  box.append(inner);
+  main.prepend(box);
+})();

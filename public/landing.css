@@ -349,3 +349,14 @@
 .lp-social a:hover { border-color: var(--lp-cyan); color: var(--lp-cyan) !important; }
 .lp-social svg { flex: 0 0 auto; }
 .lp-social .lp-social-tp { color: #00b67a; }
+
+/* Zuletzt besuchte Feier (landing.js, 21.12.2026) */
+.lp-recent { max-width: var(--lp-max); margin: 0 auto; padding: 20px 24px 0; }
+.lp-recent-inner { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border: 2px solid var(--lp-cyan); border-radius: var(--lp-radius); background: linear-gradient(135deg, #49d5e81f, #dd75c914), var(--lp-panel); }
+.lp-recent-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.lp-recent-row + .lp-recent-row { padding-top: 12px; border-top: 1px solid var(--lp-line); }
+.lp-recent-row div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lp-recent-row strong { color: var(--lp-text); font-size: 1.15rem; overflow-wrap: anywhere; }
+.lp-recent-row span { color: var(--lp-muted); font-size: .92rem; }
+.lp-recent-row .button { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 640px) { .lp-recent-row { flex-direction: column; align-items: stretch; } .lp-recent-row .button { text-align: center; } }
