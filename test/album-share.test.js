@@ -30,7 +30,9 @@ test('Album-Link für Mit-Gastgeber: Fotos, Videogrüße, Gästebuch, ZIP, Wider
   db.prepare('INSERT INTO guestbook_entries (id,event_id,guest_name,message,approved,created_at) VALUES (?,?,?,?,?,?)').run('g2','party-40','Spam','nicht freigegeben',0,now);
   const server=app.listen(0);await new Promise(resolve=>server.once('listening',resolve));
   const base=`http://127.0.0.1:${server.address().port}`;
-  const call=(url,{method='GET',headers={}}={})=>fetch(base+url,{method,headers});
+  let albumCookie='';
+  const call=(url,{method='GET',headers={},body}={})=>fetch(base+url,{method,headers:{...(albumCookie&&!headers.Cookie?{Cookie:albumCookie}:{}),...headers},body});
+  const unlock=async(key,password)=>{const res=await fetch(`${base}/api/album/party-40/unlock?key=${key}`,{method:'POST',headers:{Origin:'http://localhost:3000','Content-Type':'application/json'},body:JSON.stringify({password})});const cookie=res.headers.get('set-cookie');if(cookie)albumCookie=cookie.split(';')[0];return res;};
   try{
     assert.equal((await (await call('/api/event/party-40/share-link',{headers:ownerHeaders})).json()).shareUrl,null);
     assert.equal((await call('/api/event/party-40/share-link',{method:'POST',headers:strangerHeaders})).status,404,'Nur der Besitzer erstellt Links');
@@ -39,6 +41,14 @@ test('Album-Link für Mit-Gastgeber: Fotos, Videogrüße, Gästebuch, ZIP, Wider
     const url=new URL(created.shareUrl);assert.equal(url.pathname,'/album/party-40');
     const key=url.searchParams.get('key');assert.match(key,/^[a-f0-9]{64}$/);
     const listed=(await (await call('/api/events',{headers:ownerHeaders})).json()).events[0];assert.equal(listed.shareUrl,created.shareUrl);
+    // Passwortschutz: Link allein reicht nicht
+    assert.match(created.sharePassword,/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);assert.equal(listed.sharePassword,created.sharePassword);
+    const locked=await call(`/api/album/party-40?key=${key}`);assert.equal(locked.status,401);assert.equal((await locked.json()).passwordRequired,true);
+    assert.equal((await call(`/api/album/party-40/download?key=${key}`)).status,401,'Kein ZIP ohne Passwort');
+    assert.equal((await unlock(key,'AAAA-AAAA')).status,403,'Falsches Passwort');assert.equal(albumCookie,'');
+    assert.equal((await unlock('0'.repeat(64),created.sharePassword)).status,404,'Passwort ohne gültigen Link nützt nichts');
+    assert.equal((await unlock(key,` ${created.sharePassword.toLowerCase().replace('-','')} `)).status,200,'Klein geschrieben und ohne Bindestrich geht auch');
+    assert.match(albumCookie,/^finalsnap_album_[a-f0-9]{16}=[a-f0-9]{64}$/);
     assert.equal((await call(`/api/album/party-40?key=${'0'.repeat(64)}`)).status,404);
     assert.equal((await call(`/api/album/party-40?key=${'g'.repeat(64)}`)).status,404,'Der Gästelink öffnet die Gastgeber-Ansicht nicht');
     const page=await call(`/album/party-40?key=${key}`,{headers:{Accept:'text/html'}});assert.equal(page.status,200);assert.match(await page.text(),/share\.js/);
@@ -56,14 +66,18 @@ test('Album-Link für Mit-Gastgeber: Fotos, Videogrüße, Gästebuch, ZIP, Wider
     const names=unzipNames(Buffer.from(await zip.arrayBuffer()));
     assert.deepEqual(names.sort(),['Fotos/p1.jpg','Fotos/p2.jpg','Gaestebuch.txt','Videogruesse/Videogruss-01.mp4']);
     // Neuer Link macht den alten ungültig, Zurückziehen sperrt alles
-    const rotated=new URL((await (await call('/api/event/party-40/share-link',{method:'POST',headers:ownerHeaders})).json()).shareUrl).searchParams.get('key');
+    const rotatedLink=await (await call('/api/event/party-40/share-link',{method:'POST',headers:ownerHeaders})).json();
+    const rotated=new URL(rotatedLink.shareUrl).searchParams.get('key');
     assert.notEqual(rotated,key);assert.equal((await call(`/api/album/party-40?key=${key}`)).status,404);
+    assert.equal((await call(`/api/album/party-40?key=${rotated}`)).status,401,'Neuer Link braucht das neue Passwort');
+    assert.equal((await unlock(rotated,rotatedLink.sharePassword)).status,200);
     assert.equal((await call(`/api/album/party-40?key=${rotated}`)).status,200);
     assert.equal((await call('/api/event/party-40/share-link',{method:'DELETE',headers:ownerHeaders})).status,200);
     assert.equal((await call(`/api/album/party-40?key=${rotated}`)).status,404);
     const gone=await call(`/album/party-40?key=${rotated}`,{headers:{Accept:'text/html'}});assert.equal(gone.status,404);assert.match(await gone.text(),/gilt nicht mehr/);
     // Abgelaufenes Album: Link gilt nicht mehr
-    const again=new URL((await (await call('/api/event/party-40/share-link',{method:'POST',headers:ownerHeaders})).json()).shareUrl).searchParams.get('key');
+    const againLink=await (await call('/api/event/party-40/share-link',{method:'POST',headers:ownerHeaders})).json();
+    const again=new URL(againLink.shareUrl).searchParams.get('key');await unlock(again,againLink.sharePassword);
     db.prepare("UPDATE events SET event_date=?,expires_at=? WHERE id=?").run('2020-01-01',1,'party-40');
     assert.equal((await call(`/api/album/party-40?key=${again}`)).status,404);
   }finally{server.close();db.close();fs.rmSync(root,{recursive:true,force:true});}

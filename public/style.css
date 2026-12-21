@@ -1933,6 +1933,8 @@ body:not(.landing-body):not(.fs-page) .site-header .brand img { width: auto !imp
 .setting-switch input:disabled ~ .setting-switch__knob { opacity: .6; }
 .setting-note { margin: 4px 0 0; font-size: 14px; color: var(--color-muted, #b9bcc4); }
 .setting-status { margin: 0; min-height: 20px; font-size: 14px; color: var(--color-muted, #b9bcc4); }
+.share-album__password { margin: 8px 0 0; font-size: 15px; }
+.share-album__password strong { font-size: 18px; letter-spacing: .12em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .event-videos { display: grid; gap: 10px; margin-top: 18px; }
 .photo-manager.is-inline #close-manager { display: none; }
 @media (prefers-reduced-motion: reduce) { .setting-switch__knob, .setting-switch__knob::after { transition: none; } }

@@ -16,6 +16,10 @@
     .fs-share__video video { width: 100%; border-radius: 12px; background: #000; }
     .fs-share__entry { padding: 14px 16px; border-radius: 12px; background: rgba(255,255,255,.06); text-align: left; }
     .fs-share__entry p { margin: 4px 0 0; white-space: pre-wrap; }
+    .fs-share__lock { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 360px; margin: 8px auto; text-align: left; }
+    .fs-share__lock[hidden] { display: none; }
+    .fs-share__lock input { font: inherit; font-size: 1.2rem; letter-spacing: .12em; text-transform: uppercase; text-align: center; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: inherit; }
+    .fs-share__lock-error { min-height: 1.2em; margin: 0; color: #ff9b8a; font-size: .9rem; }
     .fs-share__note { font-size: .8rem; opacity: .75; max-width: 520px; }
   </style>
 </head>
@@ -31,6 +35,12 @@
       <span class="eyebrow fs-eyebrow">Euer Album</span>
       <h1 class="event-title fs-title" id="share-title">Album wird geladen …</h1>
       <p class="fs-lead">Hier findet ihr alle Fotos, Videogrüße und das Gästebuch eurer Feier. Mit einem Klick ladet ihr alles als ZIP herunter.</p>
+      <form class="fs-share__lock" id="share-lock" hidden>
+        <label for="share-password">Dieses Album ist mit einem Passwort geschützt. Ihr findet es in einer eigenen Nachricht vom Absender.</label>
+        <input id="share-password" name="password" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required maxlength="40" />
+        <button class="fs-btn fs-btn--primary" id="share-unlock" type="submit">Album öffnen</button>
+        <p class="fs-share__lock-error" id="share-lock-error" role="alert"></p>
+      </form>
       <div class="actions fs-gallery__actions">
         <a class="fs-btn fs-btn--primary" id="share-download" hidden>Alles als ZIP herunterladen</a>
       </div>
