@@ -245,3 +245,8 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Kurzlink `/bewerten` leitet jetzt direkt auf `https://de.trustpilot.com/evaluate/finalsnap.de`.
 - `/api/reviews`, `/ops/reviews` und `public/reviews.js` bleiben unverändert im Code, werden auf der Startseite aber nicht mehr genutzt.
 - Test in `test/platform.test.js` angepasst. `npm test` grün.
+
+### 21.12.2026 · Claude · Branch `claude/partner-nur-dienstleister`
+- Auf Wunsch von Matthias: Das Partnerprogramm wird ausdrücklich nur für Dienstleister (Unternehmen, Selbstständige, Freiberufler) beworben, nicht für Privatpersonen. Nur Texte, keine Logik geändert.
+- Anmeldeseite: Titel/Eyebrow „Partnerprogramm für Dienstleister“, Hinweis „Nur für Dienstleister“ im Kopf, neue FAQ „Wer kann Partner werden?“, Zustimmung „Ich melde mich als Dienstleister an …“. Gratis-Album jetzt „zum Weiterverschenken an ein Paar oder für ein eigenes Event eures Unternehmens“ statt „eigene Feier“; „Ihr spart selbst 10 €“ aus dem Werbetext genommen (Rabatt gilt technisch weiter).
+- Startseite (Teaser + Footer-Link) und Verzeichnis (`/partner`) entsprechend angepasst; Freischaltungs-Mail in `partners.js` ohne „eigene Feier“.
