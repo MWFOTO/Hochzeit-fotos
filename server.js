@@ -1518,7 +1518,7 @@ function createApp(options = {}) {
   });
   app.get(['/forgot-password','/reset-password'],(req,res)=>res.sendFile(path.join(pub,'password-recovery.html')));
   app.get('/verify-email',(req,res)=>res.sendFile(path.join(pub,'verify-email.html')));
-  app.get('/bewerten',(req,res)=>res.redirect(302,'/#bewerten'));
+  app.get('/bewerten',(req,res)=>res.redirect(302,'https://de.trustpilot.com/evaluate/finalsnap.de'));
   app.get('/impressum',(req,res)=>res.sendFile(path.join(pub,'impressum.html')));
   app.get('/datenschutz',(req,res)=>sendPaymentPage(res,'datenschutz.html'));
   app.get('/widerruf',(req,res)=>res.sendFile(path.join(pub,'widerruf.html')));

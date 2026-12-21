@@ -342,15 +342,10 @@
   .lp-lead { font-size: .98rem; line-height: 1.45; margin-bottom: 14px; }
 }
 
-/* Erfahrungen + Social Media (Dez 2026) */
-.lp-experience .experience-heading .lp-eyebrow { margin-bottom: 6px; }
-.lp-experience .experience-heading h2 { margin: 10px 0 0; font-size: clamp(1.9rem, 3.6vw, 2.8rem); line-height: 1.1; }
-.lp-review-elsewhere { margin: 16px 2px 0; font-size: .9rem; line-height: 1.6; }
-.lp-review-elsewhere a { color: var(--lp-cyan); }
-.lp-experience #bewerten { scroll-margin-top: 110px; }
-#erfahrungen { scroll-margin-top: 70px; }
+/* Social Media + Trustpilot (Dez 2026) */
 .lp-social { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; flex: 1 1 100%; margin-bottom: 8px; }
 .lp-social > span { color: var(--lp-text); font-weight: 700; }
 .lp-social a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 1px solid var(--lp-line); border-radius: 999px; color: var(--lp-text) !important; text-decoration: none; font-weight: 600; }
 .lp-social a:hover { border-color: var(--lp-cyan); color: var(--lp-cyan) !important; }
 .lp-social svg { flex: 0 0 auto; }
+.lp-social .lp-social-tp { color: #00b67a; }
