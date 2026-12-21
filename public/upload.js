@@ -32,6 +32,11 @@
   });
   const queueReady = queueDbPromise.then(() => removeExpiredQueueItems()).catch(() => {});
 
+  // iPhone/iPad: nur JPEG/PNG/WebP anfordern. Safari wandelt HEIC-Fotos dann selbst in JPEG um (volle Auflösung,
+  // Aufnahmedatum bleibt). HEIC auf dem Server umzurechnen braucht bei 24-MP-Fotos über 400 MB Arbeitsspeicher.
+  const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isAppleMobile) fileInput.setAttribute('accept', 'image/jpeg,image/png,image/webp');
+
   cameraTrigger.addEventListener('click', () => cameraInput.click());
   cameraInput.addEventListener('change', () => cameraInput.files.length ? uploadFiles(Array.from(cameraInput.files)) : undefined);
   uploadTrigger.addEventListener('click', () => fileInput.click());
