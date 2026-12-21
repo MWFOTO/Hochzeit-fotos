@@ -232,3 +232,10 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 
 ### 20.12.2026 · Claude · Branch `claude/datenschutz-hinweis`
 - Datenschutzseite: interner Hinweis „Noch offen sind insbesondere …“ am Ende von Abschnitt 8 entfernt (auf Wunsch von Matthias). Sonst keine Textänderung.
+
+### 21.12.2026 · Claude · Branch `claude/social-trust`
+- Startseite: neuer Abschnitt „Eure Erfahrungen“ (`#erfahrungen`) vor dem Preis, mit dem vorhandenen eigenen Bewertungsformular (`public/reviews.js`, `/api/reviews`, Freigabe in `/ops/reviews`) und freigegebenen Rückmeldungen. Kein Trustpilot-Skript, nur ein einfacher Link „Auf Trustpilot bewerten“, daher keine Einwilligung nötig. Menüpunkt „Erfahrungen“.
+- Kurzlink `/bewerten` leitet auf `/#bewerten` (Formular) – zum Teilen an Paare/Gastgeber für Testimonials.
+- Social Media: Instagram und TikTok (@finalsnap.de) als Knöpfe im Footer der Startseite, als Textlinks in den Footern von Partner-, Partner-Anmelde-, Impressum-, Datenschutz-, Bedingungen- und Widerrufsseite. Datenschutz: Absatz zu den Links (keine Einbindung, keine Datenübertragung vor dem Klick).
+- Test in `test/platform.test.js` ergänzt. `npm test` grün.
+- Offen: Die alte Trustpilot-Ladefunktion in `landing.js` ist ohne Widget wirkungslos und kann später weg.
