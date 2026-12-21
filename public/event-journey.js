@@ -229,6 +229,53 @@
     return box;
   }
 
+  /* ---------- 3b. Gästelink verschicken (21.12.2026) ----------
+   * Nach der Feier fragen Gäste oft: „Wo kann ich noch Fotos hochladen?“ Der Gästelink bleibt gültig,
+   * solange das Album offen ist. Hier liegt eine fertige Nachricht zum Weiterschicken bereit. */
+  function daysSince(ms) {
+    var a = new Date(ms); a.setHours(0, 0, 0, 0);
+    var b = new Date(); b.setHours(0, 0, 0, 0);
+    return Math.round((b - a) / DAY);
+  }
+  function guestMessage(event) {
+    var start = Number(event.startsAt) || 0;
+    if (start && start <= Date.now()) {
+      var when = daysSince(start) === 1 ? 'von gestern' : daysSince(start) === 0 ? 'von heute' : 'von der Feier';
+      return 'Habt ihr noch Fotos ' + when + ' auf dem Handy? Hier könnt ihr sie direkt ins Album laden, ohne App und ohne Anmeldung: ' + event.guestUrl;
+    }
+    return 'Hier ist der Link zu unserem Fotoalbum. Ladet eure Fotos einfach direkt hoch, ohne App und ohne Anmeldung: ' + event.guestUrl;
+  }
+  function sendLinkBox(event, onShared) {
+    var box = el('div', 'fs-send');
+    box.append(txt('h3', 'Gästelink verschicken'),
+      el('p', 'fs-small', 'Gäste fragen nach der Feier, wo sie noch Fotos hochladen können? Schickt ihnen diese Nachricht, z. B. in eure WhatsApp-Gruppe. Der Link funktioniert, solange das Album online ist.'));
+    var field = el('textarea', 'fs-send__text');
+    field.rows = 5;
+    field.value = guestMessage(event);
+    field.setAttribute('aria-label', 'Nachricht an eure Gäste');
+    var row = el('div', 'fs-send__row');
+    var wa = linkBtn('Per WhatsApp senden', '#', 'fs-btn--primary fs-btn--small', { newTab: true, onClick: function () { if (onShared) onShared(); } });
+    var syncWa = function () { wa.href = 'https://wa.me/?text=' + encodeURIComponent(field.value); };
+    syncWa();
+    field.addEventListener('input', syncWa);
+    var status = el('p', 'fs-small');
+    status.setAttribute('role', 'status');
+    var copy = btn('Text kopieren', 'fs-btn--secondary fs-btn--small', function () {
+      var done = function () { status.textContent = 'Nachricht kopiert. Jetzt in WhatsApp, SMS oder E-Mail einfügen.'; if (onShared) onShared(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(field.value).then(done, function () { field.select(); });
+      else field.select();
+    });
+    row.append(wa);
+    if (navigator.share) {
+      row.append(btn('Teilen …', 'fs-btn--secondary fs-btn--small', function () {
+        navigator.share({ title: event.title || 'Unser Fotoalbum', text: field.value }).then(function () { if (onShared) onShared(); }).catch(function () {});
+      }));
+    }
+    row.append(copy);
+    box.append(field, row, status);
+    return box;
+  }
+
   /* ---------- 4. QR-Bereich ---------- */
   function qrPanel(event, rerenderChecklist) {
     var id = event.id;
@@ -308,7 +355,7 @@
 
     var right = el('div');
     right.style.cssText = 'display:flex;flex-direction:column;gap:16px;min-width:0';
-    right.append(intro, callout, copy, dl, preview);
+    right.append(intro, callout, copy, sendLinkBox(event, shared), dl, preview);
     wrap.append(code, right);
     return wrap;
   }
@@ -330,6 +377,13 @@
       var heading = detail.summarySection.querySelector('h3');
       if (heading) heading.after(journey); else detail.summarySection.prepend(journey);
       mount.rerender = render;
+      // Nach Beginn der Feier: Link-Nachricht direkt in der Übersicht, damit niemand suchen muss
+      if (!event.readOnly && (Number(event.startsAt) || 0) <= Date.now()) {
+        var send = el('section', 'fs-page fs-embed');
+        send.setAttribute('aria-label', 'Gästelink verschicken');
+        send.append(sendLinkBox(event));
+        journey.before(send);
+      }
     }
 
     if (detail.accessSection) {

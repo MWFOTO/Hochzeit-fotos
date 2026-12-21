@@ -117,7 +117,17 @@
     };
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',update,{once:true});else update();
   };
-  if (eventId) window.fetch(`/api/event/${encodeURIComponent(eventId)}/info`).then(res => res.ok?res.json():null).then(info => {if(info)applyEventInfo(info);}).catch(() => {});
+  // Feier auf diesem Gerät merken: finalsnap.de zeigt sie später als „Zuletzt besuchte Feier“ (nur im Browser gespeichert)
+  const rememberEvent = info => {
+    if (!token || !eventId || guestPreview) return;
+    try {
+      const list = JSON.parse(localStorage.getItem('finalsnap_recent_events') || '[]').filter(item => item && item.id !== eventId && item.until > Date.now());
+      const title = String((info.design && info.design.title) || info.title || 'Eure Feier').split('\n')[0].slice(0, 120);
+      list.unshift({id: eventId, title, url: `${location.origin}/event/${encodeURIComponent(eventId)}?token=${encodeURIComponent(token)}`, until: Number(info.retentionUntil || info.expiresAt) || Date.now() + 90 * 86400000, visited: Date.now()});
+      localStorage.setItem('finalsnap_recent_events', JSON.stringify(list.slice(0, 5)));
+    } catch { /* privater Modus: dann eben ohne */ }
+  };
+  if (eventId) window.fetch(`/api/event/${encodeURIComponent(eventId)}/info`).then(res => res.ok?res.json():null).then(info => {if(info){applyEventInfo(info);rememberEvent(info);}}).catch(() => {});
   window.guestUrl = url => {
     const parsed = new URL(url, location.origin);
     if (token) parsed.searchParams.set('token', token);

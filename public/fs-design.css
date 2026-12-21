@@ -670,3 +670,22 @@ body.fs-page::before {
 @keyframes fs-nudge-out { to { opacity: 0; transform: translateY(24px); } }
 @keyframes fs-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--fs-accent) 60%, transparent); } 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--fs-accent) 0%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .fs-remind, .fs-nudge, .fs-nudge--out, .fs-pulse { animation: none; } }
+
+/* Link zur Feier sichern (guest-experience.js, 21.12.2026) */
+.fs-keep { border-width: 2px; }
+.fs-keep .fs-btn--primary svg { margin-right: 4px; vertical-align: -4px; }
+.fs-keep__field { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--fs-line); background: var(--fs-surface); color: var(--fs-text); font: inherit; font-size: 14px; }
+.fs-celebrate { overflow-y: auto; align-items: flex-start; }
+.fs-celebrate__panel { margin: auto 0; }
+.fs-celebrate__keep { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; text-align: left; border-radius: 16px; border: 2px solid var(--fs-accent); background: color-mix(in srgb, var(--fs-accent) 14%, var(--fs-surface)); }
+.fs-celebrate__keep strong { font-size: 17px; line-height: 1.3; color: var(--fs-text); }
+.fs-celebrate__keep span { font-size: 14px; line-height: 1.5; color: var(--fs-muted); }
+.fs-celebrate__keep .fs-btn { margin-top: 4px; }
+.fs-celebrate__keep .fs-btn svg { margin-right: 4px; vertical-align: -4px; }
+
+/* Gästelink verschicken im Dashboard (event-journey.js, 21.12.2026) */
+.fs-send { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--fs-accent) 40%, transparent); background: color-mix(in srgb, var(--fs-accent) 8%, var(--fs-surface)); }
+.fs-send h3 { margin: 0; font-size: 17px; }
+.fs-send p { margin: 0; }
+.fs-send__text { width: 100%; min-height: 96px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--fs-line); background: var(--fs-bg, #16181d); color: var(--fs-text); font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; box-sizing: border-box; }
+.fs-send__row { display: flex; flex-wrap: wrap; gap: 8px; }
