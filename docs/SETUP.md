@@ -260,6 +260,11 @@ Backups nach vereinbarter Frist löschen. Restore regelmäßig auf einer Kopie t
   `/ops/payments`. Dafür ist ein registriertes, per E-Mail bestätigtes Konto
   erforderlich. `PAYMENT_ALERT_EMAIL` erhält Refund- und Streitfallalarme;
   ohne diesen Wert wird die erste Admin-Adresse verwendet.
+- Betreiber-Info (`owner-notifications.js`): Bei jeder neuen Registrierung und
+  jeder eingegangenen Zahlung geht eine kurze Mail mit Übersicht (heute / Monat /
+  gesamt) an `OWNER_NOTIFY_EMAIL`, sonst an `PAYMENT_ALERT_EMAIL`.
+  `OWNER_NOTIFICATIONS=0` schaltet sie ab. Der Versand blockiert weder
+  Registrierung noch Webhook.
 - Refunds werden manuell im internen Zahlungsbereich entschieden. Grund,
   Freitextbegründung, Betrag, Bearbeiter, Stripe-Status und Webhook-Verlauf
   bleiben im lokalen Zahlungsjournal erhalten. Stripe-Dashboard bleibt

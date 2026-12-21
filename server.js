@@ -155,6 +155,7 @@ function createApp(options = {}) {
   const stripe = options.stripe || (cfg.STRIPE_SECRET_KEY ? new Stripe(cfg.STRIPE_SECRET_KEY) : null);
   const paymentAdminEmails=new Set(String(cfg.PAYMENT_ADMIN_EMAILS||'').split(',').map(email=>email.trim().toLowerCase()).filter(Boolean));
   const partnerAdminEmails=new Set(String(cfg.PARTNER_ADMIN_EMAILS||cfg.PAYMENT_ADMIN_EMAILS||'').split(',').map(email=>email.trim().toLowerCase()).filter(Boolean));
+  const ownerNotifier=require('./owner-notifications').createOwnerNotifier({cfg,db,mailer,fallbackRecipients:[...paymentAdminEmails],baseOrigin:baseUrl.origin});
   const app = express();
   if (cfg.TRUST_PROXY === '1') app.set('trust proxy', 1);
   app.use(helmet({contentSecurityPolicy:{directives:{'script-src':["'self'"], 'script-src-attr':["'none'"], 'img-src':["'self'",'data:','blob:'], 'upgrade-insecure-requests': baseUrl.protocol === 'https:' ? [] : null}}}));
@@ -333,6 +334,7 @@ function createApp(options = {}) {
     else payment=paymentForStripeObject(object);
     if(!payment)throw new Error(`Unbekanntes Zahlungsereignis ${type}; Webhook erneut zustellen`);
     let alert=paymentAlertEvents.has(type);
+    let newlyPaid=false;
     db.transaction(()=>{
       const now=Date.now();
       db.prepare('INSERT INTO webhook_receipts VALUES (?,?)').run(notification.id,now);
@@ -346,7 +348,7 @@ function createApp(options = {}) {
         if(object.invoice||object.customer){const invoice=typeof object.invoice==='string'?object.invoice:object.invoice?.id;const customer=typeof object.customer==='string'?object.customer:object.customer?.id;db.prepare('UPDATE payments SET stripe_invoice_id=COALESCE(?,stripe_invoice_id),stripe_customer_id=COALESCE(?,stripe_customer_id) WHERE id=?').run(invoice,customer,payment.id);}
         if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(type)&&object.payment_status==='paid'&&payment.status==='pending'){
           const e=lookup(payment.event_id);
-          if(['pending','trial'].includes(e.status)&&!e.deleted_at){const eventEnd=e.event_date?eventDeadline(e.event_date):e.expires_at||now+payment.months*30*86400000;db.prepare("UPDATE events SET status='paid',expires_at=? WHERE id=?").run(eventEnd,e.id);db.prepare("UPDATE payments SET status='paid',paid_at=COALESCE(paid_at,?) WHERE id=?").run(now,payment.id);db.prepare("INSERT OR IGNORE INTO contract_confirmations (payment_id,recipient,status,attempts,created_at) VALUES (?,?,'pending',0,?)").run(payment.id,e.email,now);}
+          if(['pending','trial'].includes(e.status)&&!e.deleted_at){const eventEnd=e.event_date?eventDeadline(e.event_date):e.expires_at||now+payment.months*30*86400000;db.prepare("UPDATE events SET status='paid',expires_at=? WHERE id=?").run(eventEnd,e.id);db.prepare("UPDATE payments SET status='paid',paid_at=COALESCE(paid_at,?) WHERE id=?").run(now,payment.id);newlyPaid=true;db.prepare("INSERT OR IGNORE INTO contract_confirmations (payment_id,recipient,status,attempts,created_at) VALUES (?,?,'pending',0,?)").run(payment.id,e.email,now);}
         }
       }else if(type.startsWith('refund.')||type==='charge.refunded'){
         const refund=type==='charge.refunded'?null:object;
@@ -371,6 +373,8 @@ function createApp(options = {}) {
       const eventId=auditPaymentEvent({stripeEventId:notification.id,paymentId:payment.id,source:'stripe',eventType:type,status:object.status||object.payment_status||'received',amountCents:safeDetails.amount,details:safeDetails});
       if(alert&&!db.prepare('SELECT 1 FROM payment_alerts WHERE event_id=?').get(eventId))db.prepare("INSERT INTO payment_alerts (event_id,status,attempts,created_at) VALUES (?,'pending',0,?)").run(eventId,now);
     })();
+    // Info-Mail an den Betreiber erst nach erfolgreicher Buchung; blockiert den Webhook nicht.
+    if(newlyPaid)ownerNotifier.payment({paymentId:payment.id});
     return true;
   }
   app.post('/api/stripe/webhook', express.raw({type:'application/json',limit:'1mb'}),async(req,res)=>{
@@ -428,6 +432,7 @@ function createApp(options = {}) {
     if(mailer){const token=random();db.prepare('INSERT INTO email_verifications VALUES (?,?,?)').run(hash(token),user.id,Date.now()+86400000);
       try{await mailer({to:email,subject:'Willkommen bei FinalSnap – bestätige deine E-Mail',text:`Dein Konto ist erstellt.\nBestätige deine E-Mail-Adresse: ${baseUrl.origin}/verify-email#${token}\nDer Link gilt 24 Stunden.\nDein Veranstalterkonto: ${baseUrl.origin}/dashboard\nFalls du kein Konto erstellt hast, ignoriere diese Nachricht.`});}
       catch{db.prepare('DELETE FROM email_verifications WHERE token_hash=?').run(hash(token));console.error('Registrierungs-E-Mail konnte nicht zugestellt werden.');}}
+    ownerNotifier.registration({email});
     startSession(req,res,user);
   }));
   app.post('/api/auth/login',authLimit,wrap(async(req,res)=>{

@@ -263,3 +263,9 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - `guest-access.js` merkt sich die Feier im Browser (`finalsnap_recent_events`, max. 5, bis Albumende). `landing.js` zeigt auf finalsnap.de oben „Zuletzt besuchte Feier“ mit „Weitere Fotos hochladen“. Nur auf dem Gerät, nichts geht an den Server.
 - Dashboard (`event-journey.js`): Box „Gästelink verschicken“ mit fertiger, änderbarer Nachricht („Habt ihr noch Fotos von gestern …“), „Per WhatsApp senden“ (wa.me), „Teilen …“, „Text kopieren“. Im Bereich „Gästezugang & QR“ immer, in der Übersicht ab Beginn der Feier ganz oben.
 - Home-Bildschirm-Karte (`guest-reminders-client.js`) unverändert als freiwillige Zusatzoption. `npm test` grün (66 bestanden, 1 übersprungen); Gästeseite, Danke-Moment, Startseite und Dashboard lokal im Headless-Chrome geprüft.
+
+### 21.12.2026 · Claude · Branch `claude/betreiber-info-mails`
+- Wunsch von Matthias: Mail bei neuer Registrierung und bei eingegangener Zahlung, mit kleiner Übersicht. Neues Modul `owner-notifications.js`, angebunden in `POST /api/auth/register` und in `fulfill()` (nur beim echten Wechsel auf „bezahlt“, doppelte Webhooks lösen keine zweite Mail aus).
+- Inhalt: Registrierung = E-Mail des Kontos, Zeitpunkt, Zähler heute/Monat/gesamt. Zahlung = Betrag, Album (Name + Kurzname), Datum der Feier, Kunden-E-Mail, Zähler und Summen heute/Monat/gesamt (Europe/Berlin). Keine Passwörter oder Zahlungsdetails.
+- Empfänger `OWNER_NOTIFY_EMAIL`, sonst `PAYMENT_ALERT_EMAIL` (live: info@finalsnap.de). Abschalten mit `OWNER_NOTIFICATIONS=0`. Gratis-Freischaltungen (Partner-Gratisalbum) lösen keine Zahlungs-Mail aus.
+- Test `test/owner-notifications.test.js`. `npm test` grün.
