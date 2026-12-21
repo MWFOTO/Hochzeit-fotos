@@ -269,3 +269,8 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Inhalt: Registrierung = E-Mail des Kontos, Zeitpunkt, Zähler heute/Monat/gesamt. Zahlung = Betrag, Album (Name + Kurzname), Datum der Feier, Kunden-E-Mail, Zähler und Summen heute/Monat/gesamt (Europe/Berlin). Keine Passwörter oder Zahlungsdetails.
 - Empfänger `OWNER_NOTIFY_EMAIL`, sonst `PAYMENT_ALERT_EMAIL` (live: info@finalsnap.de). Abschalten mit `OWNER_NOTIFICATIONS=0`. Gratis-Freischaltungen (Partner-Gratisalbum) lösen keine Zahlungs-Mail aus.
 - Test `test/owner-notifications.test.js`. `npm test` grün.
+
+### 21.12.2026 – Claude – iPhone-Uploads scheitern weiter (Branch `claude/iphone-upload-speicher`)
+- Gast meldet trotz HEIC-Fix (PR 48) weiter Fehler beim iPhone-Upload. Messung: HEIC-Dekodierung mit libheif-js braucht bei 24-MP-Fotos (Standard ab iPhone 15) ca. 450 MB RAM, 12 MP ca. 300 MB; ein 24-MP-JPEG nur ca. 170 MB. Render Starter hat 512 MB → Dienst läuft voll bzw. wird neu gestartet.
+- Fix: `public/upload.js` fordert auf iPhone/iPad nur JPEG/PNG/WebP an, Safari wandelt HEIC dann selbst in JPEG um (volle Auflösung, Aufnahmedatum bleibt). Server: HEIC-Dekodierung nie parallel, Vorschaubild aus dem Anzeigebild.
+- Alternativ/zusätzlich: Render-Plan auf Standard (2 GB) heben.

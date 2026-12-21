@@ -10,11 +10,27 @@ function needsHeicDecoder(metadata) {
   return metadata.format === 'heif' && String(metadata.compression || '').toLowerCase() === 'hevc';
 }
 
-async function decodedSource(filePath) {
-  const {width, height, data} = await decodeHeic({buffer: await fs.promises.readFile(filePath)});
-  if (width * height > 40000000) throw new Error('Das Foto hat zu viele Pixel.');
-  // libheif wendet die Drehung aus dem HEIC-Container schon beim Dekodieren an.
-  return () => sharp(Buffer.from(data.buffer, data.byteOffset, data.byteLength), {raw: {width, height, channels: 4}});
+// HEIC-Dekodierung braucht viel Speicher (24 MP ≈ 300 MB). Nie zwei gleichzeitig, sonst reicht der Server-RAM
+// (Render Starter, 512 MB) nicht und der Dienst wird neu gestartet.
+let heicQueue = Promise.resolve();
+function oneHeicAtATime(task) {
+  const run = heicQueue.then(task, task);
+  heicQueue = run.catch(() => {});
+  return run;
+}
+
+// Dekodiert einmal und schreibt sofort das Anzeigebild; das Vorschaubild entsteht danach aus dem Anzeigebild.
+function writeHeicDisplay(filePath, displayPath) {
+  return oneHeicAtATime(async () => {
+    const {width, height, data} = await decodeHeic({buffer: await fs.promises.readFile(filePath)});
+    if (width * height > 60000000) throw new Error('Das Foto hat zu viele Pixel.');
+    // libheif wendet die Drehung aus dem HEIC-Container schon beim Dekodieren an.
+    return sharp(Buffer.from(data.buffer, data.byteOffset, data.byteLength), {raw: {width, height, channels: 4}, limitInputPixels: 60000000})
+      .removeAlpha()
+      .resize({width: 2560, height: 2560, fit: 'inside', withoutEnlargement: true})
+      .jpeg({quality: 82, mozjpeg: true})
+      .toFile(displayPath);
+  });
 }
 
 const FORMATS = Object.freeze({
@@ -54,19 +70,22 @@ async function preparePhoto({inputPath, outputDirectory, id, originalName}) {
   try {
     await fs.promises.copyFile(inputPath, originalPath);
     await removeGps(originalPath);
-    const fromOriginal = needsHeicDecoder(metadata)
-      ? await decodedSource(originalPath)
-      : () => sharp(originalPath, {limitInputPixels: 40000000, animated: false}).rotate();
-    const display = fromOriginal()
-      .resize({width: 2560, height: 2560, fit: 'inside', withoutEnlargement: true})
-      .jpeg({quality: 82, mozjpeg: true});
-    const thumbnail = fromOriginal()
-      .resize({width: 480, height: 480, fit: 'inside', withoutEnlargement: true})
-      .jpeg({quality: 75, mozjpeg: true});
-    const [displayInfo, thumbInfo] = await Promise.all([
-      display.toFile(displayPath),
-      thumbnail.toFile(thumbPath),
-    ]);
+    let displayInfo, thumbInfo;
+    if (needsHeicDecoder(metadata)) {
+      displayInfo = await writeHeicDisplay(originalPath, displayPath);
+      thumbInfo = await sharp(displayPath)
+        .resize({width: 480, height: 480, fit: 'inside', withoutEnlargement: true})
+        .jpeg({quality: 75, mozjpeg: true})
+        .toFile(thumbPath);
+    } else {
+      const display = sharp(originalPath, {limitInputPixels: 40000000, animated: false}).rotate()
+        .resize({width: 2560, height: 2560, fit: 'inside', withoutEnlargement: true})
+        .jpeg({quality: 82, mozjpeg: true});
+      const thumbnail = sharp(originalPath, {limitInputPixels: 40000000, animated: false}).rotate()
+        .resize({width: 480, height: 480, fit: 'inside', withoutEnlargement: true})
+        .jpeg({quality: 75, mozjpeg: true});
+      [displayInfo, thumbInfo] = await Promise.all([display.toFile(displayPath), thumbnail.toFile(thumbPath)]);
+    }
     const [originalStat, displayStat, thumbStat] = await Promise.all([
       fs.promises.stat(originalPath), fs.promises.stat(displayPath), fs.promises.stat(thumbPath),
     ]);
