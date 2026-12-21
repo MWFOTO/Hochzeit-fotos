@@ -250,3 +250,9 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Auf Wunsch von Matthias: Das Partnerprogramm wird ausdrücklich nur für Dienstleister (Unternehmen, Selbstständige, Freiberufler) beworben, nicht für Privatpersonen. Nur Texte, keine Logik geändert.
 - Anmeldeseite: Titel/Eyebrow „Partnerprogramm für Dienstleister“, Hinweis „Nur für Dienstleister“ im Kopf, neue FAQ „Wer kann Partner werden?“, Zustimmung „Ich melde mich als Dienstleister an …“. Gratis-Album jetzt „zum Weiterverschenken an ein Paar oder für ein eigenes Event eures Unternehmens“ statt „eigene Feier“; „Ihr spart selbst 10 €“ aus dem Werbetext genommen (Rabatt gilt technisch weiter).
 - Startseite (Teaser + Footer-Link) und Verzeichnis (`/partner`) entsprechend angepasst; Freischaltungs-Mail in `partners.js` ohne „eigene Feier“.
+
+### 21.12.2026 · Claude · Branch `claude/album-passwort`
+- Anregung von Kollegen (über Matthias): Album-Link für Gastgeber zusätzlich mit Passwort schützen. Jeder neu erstellte Album-Link bekommt ein Passwort (8 Zeichen ohne 0/O/1/I/L, Anzeige `XXXX-XXXX`, Spalte `events.share_password`). Das Dashboard zeigt es unter dem Link mit „Passwort kopieren“ und dem Hinweis, Link und Passwort getrennt zu schicken. „Teilen …“ verschickt nur den Link.
+- `/album/:id?key=…` lädt die Seite weiter nur mit dem Link-Schlüssel und fragt dann das Passwort ab (`POST /api/album/:id/unlock`, 10 Fehlversuche je 15 Min.). Danach ein httpOnly-Cookie `finalsnap_album_<hash>` (max. 30 Tage, bis Albumende); ohne Cookie liefern `/api/album/…` (Liste, Fotos, Videos, ZIP) 401. Groß-/Kleinschreibung und Bindestrich egal.
+- Neuer Link oder Zurückziehen macht Link, Passwort und alle Cookies ungültig. Bereits verschickte Links ohne Passwort (vor diesem Stand) bleiben gültig; das Dashboard bietet dort „Neuen Link mit Passwort“ an.
+- Test in `test/album-share.test.js` ergänzt. `npm test` grün (66 bestanden, 1 übersprungen).

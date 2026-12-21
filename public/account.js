@@ -202,14 +202,14 @@
         // Album teilen: Link für Mit-Gastgeber mit allen Fotos, Videogrüßen, Gästebuch und ZIP (widerrufbar)
         {
           const shareBox=element('div');shareBox.className='setting-block share-album';
-          shareBox.append(element('h4','Album mit Gastgebern teilen'),element('p','Ihr habt die Feier für jemand anderen angelegt? Mit diesem Link sehen die Gastgeber alle freigegebenen Fotos, die Videogrüße und das Gästebuch und können alles als ZIP herunterladen. Nur für die Gastgeber gedacht, nicht für Gäste. Ihr könnt den Link jederzeit zurückziehen.'));
+          shareBox.append(element('h4','Album mit Gastgebern teilen'),element('p','Ihr habt die Feier für jemand anderen angelegt? Mit diesem Link sehen die Gastgeber alle freigegebenen Fotos, die Videogrüße und das Gästebuch und können alles als ZIP herunterladen. Nur für die Gastgeber gedacht, nicht für Gäste. Ihr könnt den Link jederzeit zurückziehen. Zum Schutz gehört zu jedem Link ein Passwort: Schickt Link und Passwort getrennt, z. B. den Link per WhatsApp und das Passwort per SMS oder Anruf.'));
           const shareBody=element('div');shareBox.append(shareBody);
           const shareRoute=`/api/event/${encodeURIComponent(event.id)}/share-link`;
-          const renderShare=url=>{
+          const renderShare=(url,password=event.sharePassword)=>{
             shareBody.replaceChildren();
             const actions=element('div');actions.className='actions';
             if(!url){
-              button(actions,'Album-Link erstellen',async()=>{const data=await api(shareRoute,'POST');event.shareUrl=data.shareUrl;renderShare(data.shareUrl);});
+              button(actions,'Album-Link erstellen',async()=>{const data=await api(shareRoute,'POST');event.shareUrl=data.shareUrl;event.sharePassword=data.sharePassword;renderShare(data.shareUrl);});
               shareBody.append(actions);return;
             }
             const field=element('input');field.type='text';field.readOnly=true;field.value=url;field.setAttribute('aria-label','Album-Link für die Gastgeber');field.addEventListener('focus',()=>field.select());
@@ -217,8 +217,17 @@
             button(actions,'Link kopieren',async()=>{try{await navigator.clipboard.writeText(url);}catch{field.select();document.execCommand?.('copy');}status.textContent='Link kopiert. Schick ihn z. B. per WhatsApp an die Gastgeber.';});
             if(navigator.share)button(actions,'Teilen …',()=>navigator.share({title:event.title||'Euer Album',text:'Hier sind alle Fotos und Videogrüße eurer Feier:',url}).catch(()=>{}));
             link(actions,'Ansehen',url);
-            button(actions,'Link zurückziehen',async()=>{if(!confirm('Link zurückziehen? Wer den Link hat, kann das Album danach nicht mehr öffnen.'))return;await api(shareRoute,'DELETE');event.shareUrl=null;renderShare(null);}).className='danger';
-            shareBody.append(field,actions,status);
+            const passwordBox=element('p');passwordBox.className='share-album__password';
+            if(password){
+              passwordBox.append(element('span','Passwort: '),element('strong',password));
+              const copyPassword=button(actions,'Passwort kopieren',async()=>{try{await navigator.clipboard.writeText(password);}catch{}status.textContent='Passwort kopiert. Schickt es getrennt vom Link, z. B. per SMS oder sagt es am Telefon.';});
+              actions.insertBefore(copyPassword,actions.children[1]||null);
+            }else{
+              passwordBox.textContent='Dieser Link hat noch kein Passwort. Erstellt einen neuen Link, dann bekommt er eines (der alte Link gilt danach nicht mehr).';
+              button(actions,'Neuen Link mit Passwort',async()=>{if(!confirm('Neuen Link mit Passwort erstellen? Der bisherige Link gilt danach nicht mehr.'))return;const data=await api(shareRoute,'POST');event.shareUrl=data.shareUrl;event.sharePassword=data.sharePassword;renderShare(data.shareUrl);});
+            }
+            button(actions,'Link zurückziehen',async()=>{if(!confirm('Link zurückziehen? Wer den Link hat, kann das Album danach nicht mehr öffnen.'))return;await api(shareRoute,'DELETE');event.shareUrl=null;event.sharePassword=null;renderShare(null);}).className='danger';
+            shareBody.append(field,passwordBox,actions,status);
           };
           renderShare(event.shareUrl);
           photoActions.after(shareBox);

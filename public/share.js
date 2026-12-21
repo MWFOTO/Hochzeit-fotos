@@ -31,8 +31,35 @@
     if (Math.abs(dx) > 50) show(current + (dx < 0 ? 1 : -1));
   });
 
-  fetch(`/api/album/${encodeURIComponent(eventId)}?key=${encodeURIComponent(key)}`)
-    .then(async res => { const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Album konnte nicht geladen werden.'); return data; })
+  const albumUrl = `/api/album/${encodeURIComponent(eventId)}?key=${encodeURIComponent(key)}`;
+  // Passwortschutz: Ohne Passwort-Cookie antwortet der Server mit 401, dann fragen wir das Passwort ab
+  const askPassword = () => new Promise(resolve => {
+    $('share-title').textContent = 'Passwort eingeben';
+    $('share-count').textContent = '';
+    $('share-lock').hidden = false;
+    $('share-password').focus();
+    $('share-lock').addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = $('share-unlock'); button.disabled = true; $('share-lock-error').textContent = '';
+      try {
+        const res = await fetch(`/api/album/${encodeURIComponent(eventId)}/unlock?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('share-password').value }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Das Passwort stimmt nicht.');
+        $('share-lock').hidden = true; $('share-title').textContent = 'Album wird geladen …';
+        resolve();
+      } catch (error) { $('share-lock-error').textContent = error.message; $('share-password').select(); }
+      finally { button.disabled = false; }
+    });
+  });
+  const load = async () => {
+    let res = await fetch(albumUrl);
+    if (res.status === 401) { await askPassword(); res = await fetch(albumUrl); }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Album konnte nicht geladen werden.');
+    return data;
+  };
+
+  load()
     .then(data => {
       photos = data.photos;
       const title = String(data.design?.title || data.title || 'Euer Album').replace(/\n/g, ' – ');

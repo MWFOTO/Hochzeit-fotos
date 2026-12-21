@@ -513,7 +513,7 @@ function createApp(options = {}) {
     const events=db.prepare(`SELECT e.*, COUNT(p.id) photoCount, COALESCE(SUM(p.bytes),0) storageBytes
       FROM events e LEFT JOIN photos p ON p.event_id=e.id
       WHERE e.owner_id=? AND e.deleted_at IS NULL GROUP BY e.id ORDER BY e.created_at DESC`).all(req.user.id);
-    res.json({events:events.map(e=>{const payment=db.prepare('SELECT id,status,customer_type,paid_at,early_start_requested_at,early_start_acknowledged_at,terms_accepted_at,terms_version,stripe_invoice_id FROM payments WHERE event_id=?').get(e.id);const withdrawal=payment?db.prepare('SELECT submitted_at,status FROM withdrawal_confirmations WHERE payment_id=?').get(payment.id):null;return {...e,priceCents:partnerProgram.eventPriceCents(e),videoCount:videoAvailable?db.prepare('SELECT COUNT(*) count FROM video_greetings WHERE event_id=?').get(e.id).count:0,videoAvailable,expires_at:e.event_date?retentionUntil(e):e.expires_at,storageLimitBytes:eventStorageLimit(e,cfg),photoLimit:eventPhotoLimit(e,cfg),stripeLive,checkoutStarted:!!payment,customerType:payment?.customer_type||null,paymentStatus:payment?.status||null,paymentConcludedAt:payment?.paid_at||null,withdrawalSubmittedAt:withdrawal?.submitted_at||null,withdrawalConfirmationStatus:withdrawal?.status||null,earlyStartRequested:!!payment?.early_start_requested_at,earlyStartAcknowledged:!!payment?.early_start_acknowledged_at,termsAccepted:!!payment?.terms_accepted_at,termsVersion:payment?.terms_version||null,hasInvoice:!!payment?.stripe_invoice_id,readOnly:!active(e)&&readable(e),retentionUntil:retentionUntil(e),startsAt:startAt(e),guestUrl:readable(e)?`${baseUrl.origin}/event/${e.id}?token=${e.guest_token}`:null,shareUrl:shareUrlFor(e)};})});
+    res.json({events:events.map(e=>{const payment=db.prepare('SELECT id,status,customer_type,paid_at,early_start_requested_at,early_start_acknowledged_at,terms_accepted_at,terms_version,stripe_invoice_id FROM payments WHERE event_id=?').get(e.id);const withdrawal=payment?db.prepare('SELECT submitted_at,status FROM withdrawal_confirmations WHERE payment_id=?').get(payment.id):null;return {...e,priceCents:partnerProgram.eventPriceCents(e),videoCount:videoAvailable?db.prepare('SELECT COUNT(*) count FROM video_greetings WHERE event_id=?').get(e.id).count:0,videoAvailable,expires_at:e.event_date?retentionUntil(e):e.expires_at,storageLimitBytes:eventStorageLimit(e,cfg),photoLimit:eventPhotoLimit(e,cfg),stripeLive,checkoutStarted:!!payment,customerType:payment?.customer_type||null,paymentStatus:payment?.status||null,paymentConcludedAt:payment?.paid_at||null,withdrawalSubmittedAt:withdrawal?.submitted_at||null,withdrawalConfirmationStatus:withdrawal?.status||null,earlyStartRequested:!!payment?.early_start_requested_at,earlyStartAcknowledged:!!payment?.early_start_acknowledged_at,termsAccepted:!!payment?.terms_accepted_at,termsVersion:payment?.terms_version||null,hasInvoice:!!payment?.stripe_invoice_id,readOnly:!active(e)&&readable(e),retentionUntil:retentionUntil(e),startsAt:startAt(e),guestUrl:readable(e)?`${baseUrl.origin}/event/${e.id}?token=${e.guest_token}`:null,...shareInfo(e)};})});
   });
   app.post('/api/events/:eventId/withdrawal',loginRequired,owner,wrap(async(req,res)=>{
     const customerName=String(req.body.customerName||'').trim().replace(/\s+/g,' ');
@@ -1357,17 +1357,33 @@ function createApp(options = {}) {
   // Album teilen: Link für Mit-Gastgeber (z. B. die Geehrten, wenn jemand anderes das Album angelegt hat).
   // Zeigt alle freigegebenen Fotos, Videogrüße und Gästebuch, mit ZIP. Nur lesen, widerrufbar, endet mit dem Album.
   const shareUrlFor=e=>readable(e)&&e.share_token?`${baseUrl.origin}/album/${encodeURIComponent(e.id)}?key=${e.share_token}`:null;
-  app.get('/api/event/:eventId/share-link',loginRequired,owner,(req,res)=>res.json({shareUrl:shareUrlFor(req.event)}));
+  // Passwort zum Album-Link (21.12.2026): getrennt vom Link verschicken. Wer nur den Link hat (weitergeleitet, mitgelesen), sieht nichts.
+  // Lesbar ohne Verwechslungsgefahr (kein 0/O, 1/I/L), 8 Zeichen, Anzeige als XXXX-XXXX. Ältere Links ohne Passwort bleiben gültig.
+  const sharePasswordChars='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const newSharePassword=()=>Array.from(crypto.randomBytes(8),b=>sharePasswordChars[b%sharePasswordChars.length]).join('');
+  const formatSharePassword=pw=>pw?`${pw.slice(0,4)}-${pw.slice(4)}`:null;
+  const normalizeSharePassword=pw=>String(pw||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,32);
+  const shareCookieName=e=>`finalsnap_album_${hash(e.id).slice(0,16)}`;
+  const shareCookieValue=e=>hash(`${e.share_token}:${e.share_password}`);
+  const shareUnlocked=(req,e)=>{
+    if(!e.share_password)return true;
+    const match=new RegExp(`(?:^|;\\s*)${shareCookieName(e)}=([a-f0-9]{64})(?:;|$)`).exec(req.headers.cookie||'');
+    const expected=shareCookieValue(e);
+    return !!match&&crypto.timingSafeEqual(Buffer.from(match[1]),Buffer.from(expected));
+  };
+  const shareInfo=e=>({shareUrl:shareUrlFor(e),sharePassword:shareUrlFor(e)?formatSharePassword(e.share_password):null});
+  app.get('/api/event/:eventId/share-link',loginRequired,owner,(req,res)=>res.json(shareInfo(req.event)));
   app.post('/api/event/:eventId/share-link',loginRequired,owner,(req,res)=>{
     if(!readable(req.event))return fail(res,402,'Das Album ist noch nicht freigeschaltet oder bereits abgelaufen.');
-    db.prepare('UPDATE events SET share_token=? WHERE id=?').run(random(),req.event.id);
-    res.json({shareUrl:shareUrlFor(lookup(req.event.id))});
+    db.prepare('UPDATE events SET share_token=?,share_password=? WHERE id=?').run(random(),newSharePassword(),req.event.id);
+    res.json(shareInfo(lookup(req.event.id)));
   });
   app.delete('/api/event/:eventId/share-link',loginRequired,owner,(req,res)=>{
-    db.prepare('UPDATE events SET share_token=NULL WHERE id=?').run(req.event.id);
-    res.json({success:true,shareUrl:null});
+    db.prepare('UPDATE events SET share_token=NULL,share_password=NULL WHERE id=?').run(req.event.id);
+    res.json({success:true,shareUrl:null,sharePassword:null});
   });
-  function shareAccess(req,res,next){
+  // Link-Schlüssel prüfen; mit requirePassword zusätzlich das Passwort-Cookie (die Seite selbst lädt ohne, zeigt dann das Passwortfeld)
+  const shareAccessWith=requirePassword=>function shareAccess(req,res,next){
     const e=lookup(req.params.eventId);
     const key=req.query.key;
     const valid=e&&readable(e)&&typeof e.share_token==='string'&&typeof key==='string'&&Buffer.byteLength(key)===Buffer.byteLength(e.share_token)&&crypto.timingSafeEqual(Buffer.from(key),Buffer.from(e.share_token));
@@ -1375,12 +1391,23 @@ function createApp(options = {}) {
     if(!valid)return req.path.startsWith('/api/')
       ? fail(res,404,'Dieser Album-Link ist ungültig oder abgelaufen.')
       : friendlyPage(res,404,'Dieser Album-Link gilt nicht mehr','Der Link wurde vom Gastgeber zurückgezogen oder das Album ist abgelaufen. Bitte frag beim Gastgeber nach einem neuen Link.',[['Zur Startseite','/',true]]);
+    if(requirePassword&&!shareUnlocked(req,e))return res.status(401).json({error:'Bitte gib das Passwort zum Album ein.',passwordRequired:true});
     req.event=e;next();
-  }
+  };
+  const shareAccess=shareAccessWith(true),shareKeyOnly=shareAccessWith(false);
+  const shareUnlockLimit=rateLimit({windowMs:15*60*1000,limit:10,skipSuccessfulRequests:true,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'Zu viele Versuche. Bitte warte 15 Minuten und versuch es dann noch einmal.'}});
+  app.post('/api/album/:eventId/unlock',shareUnlockLimit,shareKeyOnly,(req,res)=>{
+    const e=req.event;
+    if(!e.share_password)return res.json({success:true});
+    const given=normalizeSharePassword(req.body?.password);
+    if(Buffer.byteLength(given)!==Buffer.byteLength(e.share_password)||!crypto.timingSafeEqual(Buffer.from(given),Buffer.from(e.share_password)))return fail(res,403,'Das Passwort stimmt nicht. Bitte prüf die Schreibweise oder frag beim Absender nach.');
+    res.cookie(shareCookieName(e),shareCookieValue(e),{httpOnly:true,secure:baseUrl.protocol==='https:',sameSite:'lax',maxAge:Math.max(0,Math.min(30*86400000,retentionUntil(e)-Date.now())),path:'/'});
+    res.json({success:true});
+  });
   const sharedPhotos=e=>db.prepare('SELECT * FROM photos WHERE event_id=? AND approved=1 ORDER BY created_at,id').all(e.id);
   const sharedVideos=e=>videoAvailable?db.prepare('SELECT * FROM video_greetings WHERE event_id=? ORDER BY created_at').all(e.id):[];
   const sharedGuestbook=e=>db.prepare('SELECT guest_name name,message,created_at createdAt FROM guestbook_entries WHERE event_id=? AND approved=1 ORDER BY created_at LIMIT 500').all(e.id);
-  app.get('/album/:eventId',shareAccess,(req,res)=>res.sendFile(path.join(__dirname,'public','share.html')));
+  app.get('/album/:eventId',shareKeyOnly,(req,res)=>res.sendFile(path.join(__dirname,'public','share.html')));
   app.get('/api/album/:eventId',shareAccess,(req,res)=>{
     const e=req.event,key=encodeURIComponent(req.query.key),base=`/api/album/${encodeURIComponent(e.id)}`;
     res.json({
