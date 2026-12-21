@@ -239,3 +239,9 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Social Media: Instagram und TikTok (@finalsnap.de) als Knöpfe im Footer der Startseite, als Textlinks in den Footern von Partner-, Partner-Anmelde-, Impressum-, Datenschutz-, Bedingungen- und Widerrufsseite. Datenschutz: Absatz zu den Links (keine Einbindung, keine Datenübertragung vor dem Klick).
 - Test in `test/platform.test.js` ergänzt. `npm test` grün.
 - Offen: Die alte Trustpilot-Ladefunktion in `landing.js` ist ohne Widget wirkungslos und kann später weg.
+
+### 21.12.2026 · Claude · Branch `claude/trustpilot-only`
+- Auf Wunsch von Matthias: Abschnitt „Eure Erfahrungen“ mit eigenem Bewertungsformular wieder von der Startseite entfernt (inkl. Menüpunkt und `reviews.js`-Einbindung). Stattdessen nur ein Trustpilot-Symbol als Link neben Instagram und TikTok im Footer. Weiterhin kein Trustpilot-Skript.
+- Kurzlink `/bewerten` leitet jetzt direkt auf `https://de.trustpilot.com/evaluate/finalsnap.de`.
+- `/api/reviews`, `/ops/reviews` und `public/reviews.js` bleiben unverändert im Code, werden auf der Startseite aber nicht mehr genutzt.
+- Test in `test/platform.test.js` angepasst. `npm test` grün.
