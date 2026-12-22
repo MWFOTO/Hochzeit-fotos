@@ -547,7 +547,7 @@ function createApp(options = {}) {
     if(parsed.protocol!=='https:')return fail(res,502,'Stripe hat keinen sicheren Beleg-Link geliefert.');
     res.redirect(302,parsed.href);
   }));
-  app.post('/api/events',loginRequired,(req,res)=>{
+  app.post('/api/events',loginRequired,wrap(async(req,res)=>{
     const id=String(req.body.eventId||''); const plan=PLANS.event; const title=String(req.body.title||'').trim(),eventDate=String(req.body.eventDate||'');
     if(!/^[a-z0-9][a-z0-9_-]{2,63}$/.test(id) || !title || title.length>120 || !validEventDate(eventDate)) return fail(res,400,'Bitte Event-ID, Titel und ein Veranstaltungsdatum innerhalb der nächsten 24 Monate angeben.');
     if(lookup(id) || fs.existsSync(path.join(root,id))) return fail(res,409,'Event-ID bereits vergeben, auch für Bestandsdaten.');
@@ -563,9 +563,9 @@ function createApp(options = {}) {
     // Organisers can switch both off in the extras.
     db.prepare('INSERT INTO events (id,email,plan,amount_cents,status,created_at,owner_id,title,event_date,guest_token,moderation,guestbook_moderation,expires_at,design_json,guests_see_all,video_greetings_enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,req.user.email,'event',plan.priceCents,'pending',Date.now(),req.user.id,title,eventDate,random(),req.body.moderation===true?1:0,req.body.guestbookModeration===false?0:1,expiresAt,JSON.stringify({occasion,theme,accent,title,occasionLabel}),req.body.sharedGallery===false?0:1,req.body.videoGreetings===false?0:1);
     if(trial)db.prepare("UPDATE events SET status='trial', trial_used=1 WHERE id=?").run(id);
-    const {referralApplied}=partnerProgram.applyToNewEvent(id,req.body);
-    res.status(201).json({eventId:id,trial:!!trial,eventDate,referralApplied});
-  });
+    const {referralApplied,voucherApplied,unlocked}=await partnerProgram.applyToNewEvent(id,req.body);
+    res.status(201).json({eventId:id,trial:!!trial,eventDate,referralApplied,voucherApplied:!!voucherApplied,unlocked:!!unlocked});
+  }));
   app.get('/api/event/:eventId/availability',(req,res)=>res.json({available:/^[a-z0-9][a-z0-9_-]{2,63}$/.test(req.params.eventId)&&!lookup(req.params.eventId)&&!fs.existsSync(path.join(root,req.params.eventId))}));
   function owner(req,res,next) { const e=lookup(req.params.eventId); if(!own(req,e)) return fail(res,404,'Event nicht gefunden.'); req.event=e; next(); }
   function paymentAdminRequired(req,res,next) {
@@ -585,7 +585,26 @@ function createApp(options = {}) {
   }
   const partnerProgram=createPartnerProgram({app,db,cfg,baseUrl,mailer,fail,wrap,loginRequired,owner,partnerAdminRequired,adminEmails:[...partnerAdminEmails],basePriceCents:PLANS.event.priceCents,
     // Gratis-Album für Partner: wie bezahlt, aber ohne Zahlung (keine Rechnung, kein Stripe).
-    unlockFreeEvent:e=>db.prepare("UPDATE events SET status='paid',amount_cents=0,expires_at=? WHERE id=? AND status IN ('pending','trial') AND deleted_at IS NULL").run(e.event_date?eventDeadline(e.event_date):Date.now()+RETENTION_MS,e.id).changes===1});
+    unlockFreeEvent:e=>db.prepare("UPDATE events SET status='paid',amount_cents=0,expires_at=? WHERE id=? AND status IN ('pending','trial') AND deleted_at IS NULL").run(e.event_date?eventDeadline(e.event_date):Date.now()+RETENTION_MS,e.id).changes===1,
+    expireOpenCheckouts,
+    // Push für Partner nutzt dieselben VAPID-Schlüssel wie die Foto-Erinnerungen der Gäste.
+    push:{publicKey:()=>app.locals.guestReminders.publicKey(),send:(subscription,payload)=>{app.locals.guestReminders.publicKey();return (options.pushSender||((sub,body)=>webpush.sendNotification(sub,body,{TTL:24*3600,urgency:'normal',topic:'finalsnap-partner'})))(subscription,payload);}}});
+  // Offene Stripe-Checkouts beenden, bevor ein Album ohne Zahlung freigeschaltet wird (z. B. per Gutschein).
+  // false = eine Zahlung läuft gerade oder ist schon durch; dann nicht freischalten.
+  async function expireOpenCheckouts(eventId){
+    const payment=db.prepare('SELECT id FROM payments WHERE event_id=?').get(eventId);
+    if(!payment)return true;
+    const attempts=db.prepare("SELECT * FROM payment_attempts WHERE payment_id=? AND status IN ('open','creating','complete','paid')").all(payment.id);
+    for(const attempt of attempts){
+      if(attempt.status!=='open'||attempt.stripe_session_id.startsWith('creating_')||!stripe)return false;
+      let session=null;
+      try{session=await stripe.checkout.sessions.retrieve(attempt.stripe_session_id);}catch(error){if(error.code!=='resource_missing')return false;}
+      if(session&&(session.status==='complete'||session.payment_status==='paid'))return false;
+      if(session?.status==='open'){try{await stripe.checkout.sessions.expire(session.id);}catch{return false;}}
+      db.prepare("UPDATE payment_attempts SET status='expired',updated_at=? WHERE id=?").run(Date.now(),attempt.id);
+    }
+    return true;
+  }
   app.get('/ops/events',paymentAdminRequired,(req,res)=>res.sendFile(path.join(__dirname,'public','operations-admin.html')));
   app.get('/api/admin/upcoming-events',paymentAdminRequired,(req,res)=>{
     const parts=Object.fromEntries(berlinParts.formatToParts(new Date()).map(part=>[part.type,part.value]));
@@ -693,6 +712,7 @@ function createApp(options = {}) {
     const earlyStartNeeded=customerType==='consumer'&&!!e.event_date&&startAt(e)<Date.now()+14*86400000;
     if(earlyStartNeeded&&(req.body.earlyStartRequest!==true||req.body.earlyStartAcknowledged!==true))return fail(res,400,'Bitte bestätige den möglichen vorzeitigen Leistungsbeginn und die Hinweise zum Widerruf.');
     const price=partnerProgram.eventPriceCents(e);
+    if(price<=0)return fail(res,409,'Dieses Album ist durch einen Gutschein schon komplett bezahlt. Bitte lade die Seite neu.');
     const earlyStartRequestedAt=earlyStartNeeded?Date.now():null;
     const earlyStartAcknowledgedAt=earlyStartNeeded?earlyStartRequestedAt:null;
     if(req.body.plan!==undefined){const plan=PLANS[req.body.plan];if(!plan)return fail(res,400,'Bitte ein gültiges Paket wählen.');if(req.body.plan!==e.plan)return fail(res,409,'Das Paket und der Preis für dieses Album sind bereits festgelegt.');}
@@ -1600,7 +1620,7 @@ function createApp(options = {}) {
     res.sendFile(path.join(pub,'video-grussbox.html'));
   });
   // Only intended public assets; source code and generic HTML routes cannot bypass guards.
-  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-signup.js','partners-admin.js','partner-nearby.js','partner-ref.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','photo-tasks.css','photo-tasks-admin.js','extras.js','extras.css','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','meta-pixel.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','guest-reminders-client.js','share.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
+  for(const file of ['style.css','fs-design.css','guest-experience.js','event-journey.js','event-wizard.js','gallery-experience.js','design-editor.css','design-editor.js','card-studio.js','card-templates.js','landing.css','partner.js','partner.css','partner-account.js','partner-signup.js','partners-admin.js','partner-nearby.js','partner-ref.js','upload.js','slideshow.js','guest-access.js','account.js','verify-email.js','password-recovery.js','games.js','photo-tasks.css','photo-tasks-admin.js','extras.js','extras.css','guestbook.js','video-grussbox.js','payments-admin.js','backups-admin.js','operations-admin.js','landing.js','meta-pixel.js','reviews.js','reviews-admin.js','finalsnap-logo.webp','success.js','gallery-init.js','admin.js','guest-reminders-client.js','share.js','johanna-bastian.png','photographer.webp','event-wedding.webp','event-birthday.jpg','event-summer.jpg','event-company.jpg']) app.get(`/${file}`,(req,res)=>res.sendFile(path.join(pub,file)));
   for(const file of ['hero-handy.webp','gast-filmt-tanz.webp','gaeste-oldtimer.webp','gast-handy-garten.webp','gaeste-gruppe.webp','paar-oldtimer.webp','ringe-haende.webp','gaestefoto-torte.webp','paar-nah.webp','braut-lacht.webp','paar-lacht.webp','paar-bruecke.webp']) app.get(`/landing-img/${file}`,(req,res)=>{res.set('Cache-Control','public, max-age=604800');res.sendFile(path.join(pub,'landing-img',file));});
   for(const file of ['qr-einladung.webp','fotos-sammeln.webp','live-diashow.webp','hochzeit-party.webp','geburtstag.webp','party.webp','why-finalsnap-poster.jpg']) app.get(`/preview-assets/${file}`,(req,res)=>res.sendFile(path.join(pub,'preview-assets',file)));
   for(const file of ['finalsnap-mascot-landscape-poster.jpg','finalsnap-mascot-landscape.mp4','finalsnap-erklaervideo.mp4','finalsnap-erklaervideo-poster.webp','finalsnap-erklaervideo-teaser.mp4','finalsnap-erklaervideo-web.mp4']) app.get(`/animations/${file}`,(req,res)=>res.sendFile(path.join(pub,'animations',file)));

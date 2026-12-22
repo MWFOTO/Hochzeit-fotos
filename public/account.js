@@ -48,7 +48,7 @@
       e.preventDefault();
       if(registering && password.value!==confirmation.value){report(new Error('Die Passwörter stimmen nicht überein.'));confirmation.focus();return;}
       const button=document.getElementById('auth-submit');button.disabled=true;
-      try{await api(`/api/auth/${registering?'register':'login'}`,'POST',{email:document.getElementById('email').value,password:password.value});if(registering)await window.finalsnapMeta?.track('CompleteRegistration',{content_name:'Veranstalterkonto',status:true});const event=new URLSearchParams(location.search).get('event');const next=new URLSearchParams(location.search).get('next');if(next&&/^\/(?:event\/[a-z0-9_-]+\/design|dashboard|ops\/partners)(?:[?#]|$)/.test(next)){location.href=next;return;}location.href=event?`/dashboard?event=${encodeURIComponent(event)}`:selectedPlan==='event'?`/dashboard?plan=${encodeURIComponent(selectedPlan)}`:'/dashboard';}catch(err){report(err);button.disabled=false;}
+      try{await api(`/api/auth/${registering?'register':'login'}`,'POST',{email:document.getElementById('email').value,password:password.value});if(registering)await window.finalsnapMeta?.track('CompleteRegistration',{content_name:'Veranstalterkonto',status:true});const event=new URLSearchParams(location.search).get('event');const next=new URLSearchParams(location.search).get('next');if(next&&/^\/(?:event\/[a-z0-9_-]+\/design|dashboard|ops\/partners|partner\/konto)(?:[?#]|$)/.test(next)){location.href=next;return;}location.href=event?`/dashboard?event=${encodeURIComponent(event)}`:selectedPlan==='event'?`/dashboard?plan=${encodeURIComponent(selectedPlan)}`:'/dashboard';}catch(err){report(err);button.disabled=false;}
     };return;
   }
 

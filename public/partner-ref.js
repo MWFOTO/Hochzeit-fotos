@@ -11,9 +11,10 @@
     bar.className = 'partner-ref-bar'; bar.setAttribute('role', 'status');
     Object.assign(bar.style, { margin: '0', padding: '10px 18px', textAlign: 'center', background: '#49d5e8', color: '#0f2a2f', fontWeight: '600', fontSize: '.95rem', lineHeight: '1.4' });
     const strong = document.createElement('strong'); strong.textContent = data.company;
-    bar.append('Empfohlen von ', strong, `: Mit dem Code ${data.code} zahlt ihr für euer erstes Album ${euro(data.priceCents)} statt ${euro(data.basePriceCents)}. Der Code wird beim Anlegen automatisch übernommen.`);
+    if (data.type === 'voucher') bar.append('Gutschein von ', strong, `: ${euro(data.voucherCents)} für euer Album${data.priceCents > 0 ? `, ihr zahlt nur noch ${euro(data.priceCents)} statt ${euro(data.basePriceCents)}` : ', euer erstes Album ist damit komplett bezahlt'}. Der Gutschein ${data.code} wird beim Anlegen automatisch eingelöst.`);
+    else bar.append('Empfohlen von ', strong, `: Mit dem Code ${data.code} zahlt ihr für euer erstes Album ${euro(data.priceCents)} statt ${euro(data.basePriceCents)}. Der Code wird beim Anlegen automatisch übernommen.`);
     document.body.prepend(bar);
     // Preis-Hinweise auf der Startseite anpassen
-    for (const node of document.querySelectorAll('.lp-price-hint strong')) if (node.textContent.trim() === euro(data.basePriceCents).replace(/\s/g, ' ') || /49,90/.test(node.textContent)) node.textContent = `${euro(data.priceCents)} mit Code ${data.code}`;
+    for (const node of document.querySelectorAll('.lp-price-hint strong')) if (node.textContent.trim() === euro(data.basePriceCents).replace(/\s/g, ' ') || /49,90/.test(node.textContent)) node.textContent = data.type === 'voucher' ? `${euro(data.priceCents)} mit Gutschein` : `${euro(data.priceCents)} mit Code ${data.code}`;
   }).catch(() => {});
 })();
