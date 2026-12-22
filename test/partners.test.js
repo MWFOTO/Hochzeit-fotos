@@ -99,7 +99,7 @@ test('partner signup, approval, regional listing and referral discount',async()=
     // Admin stats and deletion.
     db.prepare('UPDATE events SET referral_partner_id=? WHERE id=?').run(mueller.id,'partner-hochzeit');
     const stats=(await call('/api/admin/partners',{user:'admin'})).data.partners.find(p=>p.id===mueller.id);
-    assert.equal(stats.paid,1);assert.equal(stats.successful,1);assert.equal(stats.freeAlbumsAvailable,0);assert.equal(stats.untilNextFreeAlbum,2);
+    assert.equal(stats.paid,1);assert.equal(stats.successful,1);assert.equal(stats.balanceCents,1000);
     assert.equal((await call(`/api/admin/partners/${mueller.id}`,{user:'admin',method:'DELETE'})).status,200);
     assert.equal((await call('/api/partners?plz=33415')).data.partners.length,0);
     assert.equal(db.prepare('SELECT email,logo FROM partners WHERE id=?').get(mueller.id).email,'');
