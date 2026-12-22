@@ -69,11 +69,14 @@
         const originalFile = files[index];
         setStatus(`${index} von ${files.length} Fotos vorbereitet · Foto ${index + 1} von ${files.length} wird vorbereitet …`, 'loading');
         // Keep the upload byte-for-byte original; derivatives are generated server-side.
-        const file = originalFile;
+        // Sofort in den Arbeitsspeicher kopieren: Safari 26.5 schickt Dateien aus der Fotoauswahl bzw. aus
+        // IndexedDB sonst teils mit leerem Inhalt („Unexpected end of form“, WebKit-Bug 319985).
+        const file = await readableCopy(originalFile) || originalFile;
         await storeQueueItem({
           id: crypto.randomUUID(),
           eventId,
           file,
+          name: originalFile.name || 'Foto.jpg',
           createdAt: Date.now(),
         });
       }
@@ -135,7 +138,7 @@
       const item = items[index];
       setProgress(0);
       setStatus(`${uploaded} von ${items.length} Fotos hochgeladen · Foto ${index + 1} von ${items.length} wird gesendet …`, 'loading');
-      const result = await sendWithRetry(item.file, item.id, percent => setProgress(percent), retryResult => {
+      const result = await sendWithRetry(item.file, item.name, item.id, percent => setProgress(percent), retryResult => {
         setProgress(0);
         const waitMessage = retryResult.status === 429
           ? 'Viele Gäste laden gerade hoch – dein Foto ist in der Warteschlange.'
@@ -253,10 +256,23 @@
     for (const item of items) if (item.createdAt < cutoff) await removeQueueItem(item.id);
   }
 
-  async function sendWithRetry(file, requestId, onProgress, onWaiting) {
+  // Liest die Datei vollständig in den Speicher. Ein Blob im Arbeitsspeicher wird von Safari zuverlässig gesendet.
+  async function readableCopy(file) {
+    try {
+      const bytes = await file.arrayBuffer();
+      if (!bytes.byteLength) return null;
+      return new Blob([bytes], { type: file.type || 'image/jpeg' });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function sendWithRetry(file, name, requestId, onProgress, onWaiting) {
     const started = Date.now();
     for (let attempt = 0; ; attempt++) {
-      const result = await sendOnce(file, requestId, onProgress);
+      const body = await readableCopy(file);
+      if (!body) return { status: 422, body: JSON.stringify({ error: 'Das Foto konnte auf deinem Handy nicht gelesen werden. Bitte wähle es noch einmal aus.' }), retryAfter: 0 };
+      const result = await sendOnce(body, name || file.name || 'Foto.jpg', requestId, onProgress);
       if (navigator.onLine === false && result.status === 0) return result;
       if (!(result.status === 0 || RETRY_STATUS.has(result.status)) || Date.now() - started >= MAX_RETRY_MS) return result;
       onWaiting(result);
@@ -268,10 +284,10 @@
     }
   }
 
-  function sendOnce(file, requestId, onProgress) {
+  function sendOnce(file, name, requestId, onProgress) {
     return new Promise(resolve => {
       const formData = new FormData();
-      formData.append('photos', file);
+      formData.append('photos', file, name);
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `/api/event/${encodeURIComponent(eventId)}/upload`);
       xhr.setRequestHeader('X-Upload-Id', requestId);

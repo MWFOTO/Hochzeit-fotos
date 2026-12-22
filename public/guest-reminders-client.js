@@ -51,6 +51,14 @@
 
   function registerWorker() {
     if (!('serviceWorker' in navigator) || !window.isSecureContext) return Promise.resolve(null);
+    // iPhone im Safari-Tab: Push geht dort ohnehin nicht. Ein Service Worker kann in Safari 26.5 Foto-Uploads
+    // leer abschicken (WebKit-Bug 319985), daher dort keinen registrieren und alte entfernen.
+    if (isIos && !isStandalone) {
+      return navigator.serviceWorker.getRegistrations()
+        .then(function (list) { return Promise.all(list.map(function (reg) { return reg.unregister(); })); })
+        .catch(function () {})
+        .then(function () { return null; });
+    }
     return navigator.serviceWorker.register('/sw.js', { scope: scope })
       .then(function (reg) { registration = reg; return reg; })
       .catch(function () { return null; });

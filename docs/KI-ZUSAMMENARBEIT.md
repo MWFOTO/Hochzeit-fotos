@@ -274,3 +274,7 @@ Braucht eine neue Funktion eine Oberfläche, baut ChatGPT die Technik und hinter
 - Gast meldet trotz HEIC-Fix (PR 48) weiter Fehler beim iPhone-Upload. Messung: HEIC-Dekodierung mit libheif-js braucht bei 24-MP-Fotos (Standard ab iPhone 15) ca. 450 MB RAM, 12 MP ca. 300 MB; ein 24-MP-JPEG nur ca. 170 MB. Render Starter hat 512 MB → Dienst läuft voll bzw. wird neu gestartet.
 - Fix: `public/upload.js` fordert auf iPhone/iPad nur JPEG/PNG/WebP an, Safari wandelt HEIC dann selbst in JPEG um (volle Auflösung, Aufnahmedatum bleibt). Server: HEIC-Dekodierung nie parallel, Vorschaubild aus dem Anzeigebild.
 - Alternativ/zusätzlich: Render-Plan auf Standard (2 GB) heben.
+
+### 21.12.2026 abends – Claude – „Unexpected end of form“ auf dem iPhone (Branch `claude/iphone-upload-leerer-body`)
+- Gast (Safari aus WhatsApp, Album Marcel & Hans) bekam nach PR 58: „0 Fotos hochgeladen, 2 konnten nicht hochgeladen werden: Unexpected end of form“. Ursache: Safari-26.5-Regression (WebKit-Bug 319985): Dateien aus der Fotoauswahl bzw. aus IndexedDB werden teils mit leerem Inhalt gesendet, v. a. wenn ein Service Worker die Seite steuert.
+- Fix: `public/upload.js` kopiert jedes Foto direkt nach der Auswahl und vor jedem Senden in den Arbeitsspeicher (`new Blob([await file.arrayBuffer()])`), Dateiname wird mitgegeben. `guest-reminders-client.js` registriert im iPhone-Safari-Tab keinen Service Worker mehr und entfernt alte (Push geht dort ohnehin nur aus der Home-Bildschirm-App). Server: verständliche Meldung bei unvollständigem Upload und Upload-Fehler jetzt im Log.

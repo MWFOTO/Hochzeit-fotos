@@ -1207,7 +1207,10 @@ function createApp(options = {}) {
         recordUploadFailure(initial.id,error);
         for(const f of written){for(const object of f.objects){try{if(photoStorage.mode==='s3'){await photoStorage.deletePhoto(initial.id,object.filename);await backupService.deletePhoto(initial.id,object.filename);}else fs.rmSync(object.path,{force:true});}catch(cleanupError){console.error('Upload-Aufräumen fehlgeschlagen:',cleanupError.message);}}}
         if(error.code==='PHOTO_STORAGE_UNAVAILABLE')console.error('Hetzner Object Storage:',error.cause?.message||error.message);
-        fail(res,error.code==='PHOTO_STORAGE_UNAVAILABLE'?503:400,error.message);
+        // Upload-Fehler auch ins Log schreiben (ohne Inhalte), damit sie in den Render-Logs sichtbar sind
+        console.error('Upload fehlgeschlagen:',initial.id,String(error.message||error).slice(0,200),'Länge',req.get('content-length')||'-',String(req.get('user-agent')||'').slice(0,160));
+        const incomplete=/Unexpected end of form|Request aborted|Part terminated early/i.test(String(error.message||''));
+        fail(res,error.code==='PHOTO_STORAGE_UNAVAILABLE'?503:400,incomplete?'Das Foto kam unvollständig an. Bitte wähle es noch einmal aus und versuche es erneut.':error.message);
       } finally {
         for(const f of req.files||[])fs.rmSync(f.path,{force:true});
         if(photoStorage.mode==='s3')for(const f of written)for(const object of f.objects)fs.rmSync(object.path,{force:true});
