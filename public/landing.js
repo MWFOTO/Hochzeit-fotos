@@ -280,7 +280,7 @@ if ('IntersectionObserver' in window) {
 
   // Abschnitte blenden beim Scrollen ein, Karten nacheinander
   const groups = [
-    ['.lp-section-head, .lp-videogruss-copy, .lp-videogruss-visual, .lp-founder-copy, .lp-founder-photos, .lp-mascot-copy, .lp-mascot-stage, .lp-phone, .lp-table-wrap, .lp-partner-teaser, .lp-closing > div', 0],
+    ['.lp-section-head, .lp-videogruss-copy, .lp-videogruss-visual, .lp-founder-copy, .lp-founder-photos, .lp-mascot-copy, .lp-mascot-stage, .lp-intro-stage, .lp-phone, .lp-table-wrap, .lp-partner-teaser, .lp-closing > div', 0],
     ['.lp-feature-grid article', .08], ['.lp-step-list li', .1], ['.lp-mosaic img', .08], ['.lp-faq details', .05], ['.lp-trust li', .06], ['.lp-checks li', .08]
   ];
   if (!reduceMotion && 'IntersectionObserver' in window) {
