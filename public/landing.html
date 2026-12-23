@@ -110,18 +110,18 @@
       </div>
     </section>
 
-    <!-- 3b. Maskottchen-Animation -->
-    <section class="lp-section lp-mascot" aria-label="FinalSnap Maskottchen">
-      <div class="lp-mascot-stage mascot-motion-stage">
-        <video class="mascot-motion-video" autoplay muted playsinline loop preload="metadata" poster="/animations/finalsnap-mascot-landscape-poster.jpg" aria-label="Das FinalSnap-Maskottchen fotografiert auf einer Party">
-          <source src="/animations/finalsnap-mascot-landscape.mp4" type="video/mp4">
+    <!-- 3b. Wer steckt dahinter? (persönliches Video, Snappy als Vorschaubild) -->
+    <section class="lp-section lp-intro-video" aria-label="Wer steckt hinter FinalSnap?">
+      <div class="lp-intro-stage">
+        <video class="lp-intro-player" playsinline preload="none" poster="/fragen/wer-steckt-dahinter.webp" width="720" height="1280" aria-label="Matthias stellt sich vor: Wer steckt hinter FinalSnap?">
+          <source src="/fragen/wer-steckt-dahinter.mp4" type="video/mp4">
         </video>
-        <button class="mascot-motion-play lp-mascot-play" type="button" hidden><span aria-hidden="true">▶</span> Animation abspielen</button>
+        <button class="lp-intro-play" type="button" aria-label="Video mit Ton abspielen"><span class="lp-faq-video-play" aria-hidden="true"></span><span>Video ansehen · 30 Sek.</span></button>
       </div>
       <div class="lp-mascot-copy">
-        <span class="lp-eyebrow">Kamera bereit. Blitz geladen.</span>
-        <h2>Jeder Gast wird zum Fotografen.</h2>
-        <p>Ein Scan, ein Klick – und der Moment ist im Album. Ganz ohne App, ganz ohne Anmeldung.</p>
+        <span class="lp-eyebrow">Wer steckt dahinter?</span>
+        <h2>Lernt mich in 30&nbsp;Sekunden kennen.</h2>
+        <p>Ich bin Matthias, Hochzeitsfotograf aus Gütersloh. Im Video erzähle ich euch, warum es FinalSnap gibt und was euch erwartet.</p>
         <a class="button primary lp-cta" href="/register">Kostenlos ausprobieren <span aria-hidden="true">→</span></a>
       </div>
     </section>
@@ -224,13 +224,14 @@
         <span class="lp-eyebrow">Noch Fragen?</span>
         <h2>Gut zu wissen.</h2>
       </div>
-      <details><summary>Brauchen Gäste eine App oder ein Konto?</summary><p>Nein. Gäste scannen den QR-Code oder öffnen den Link und laden ihre Fotos direkt im Browser hoch.</p></details>
-      <details><summary>Wer kann die Fotos sehen?</summary><p>Nur Gäste mit eurem Album-Link. Standardmäßig ist euer Album ein gemeinsames Album: Alle Gäste sehen alle Fotos. Wollt ihr das nicht, schaltet ihr es mit einem Klick um, dann sieht jeder Gast nur seine eigenen Fotos. Auf Wunsch prüft ihr neue Fotos, bevor sie erscheinen. Alle Fotos seht ihr immer.</p></details>
-      <details><summary>Muss ich zum Testen Zahlungsdaten angeben?</summary><p>Nein. Für den Test mit 25 Fotos braucht ihr nur eine E-Mail-Adresse und ein Passwort. Bezahlt wird erst, wenn ihr das volle Album bucht.</p></details>
-      <details><summary>Wo werden die Fotos gespeichert?</summary><p>Auf Servern in Deutschland. Standortdaten werden aus den Fotos entfernt, die Originale bleiben in voller Auflösung erhalten.</p></details>
-      <details><summary>Wie viele Fotos passen hinein?</summary><p>Es gibt keine feste Anzahl. Ihr habt bis zu 25 GB Speicher – je nach Dateigröße grob 4.000 Fotos.</p></details>
-      <details><summary>Wie lange bleibt das Album online?</summary><p>90 Tage ab dem Tag eurer Feier. Bis dahin könnt ihr alles herunterladen, danach wird das Album automatisch gelöscht.</p></details>
-      <details><summary>Was kostet FinalSnap?</summary><p>Testen mit bis zu 25 Fotos ist kostenlos. Das volle Album kostet einmalig 49,90 € inkl. 19 % USt. pro Feier – ohne Abo. Mit dem Code eines FinalSnap-Partners spart ihr 10 € auf euer erstes Album.</p></details>
+      <details class="lp-faq-has-video"><summary>Brauchen Gäste eine App oder ein Konto?</summary><div class="lp-faq-body"><p>Nein. Gäste scannen den QR-Code oder öffnen den Link und laden ihre Fotos direkt im Browser hoch.</p><button type="button" class="lp-faq-video js-faq-video" data-video="/fragen/q05-muessen-gaeste-eine-app-laden.mp4" data-title="Müssen meine Gäste eine App herunterladen?"><img src="/fragen/q05-muessen-gaeste-eine-app-laden.webp" width="540" height="960" alt="" loading="lazy"><span class="lp-faq-video-play" aria-hidden="true"></span><span class="lp-faq-video-text"><strong>Antwort im Video</strong><span>30 Sek. · mit Ton</span></span></button></div></details>
+      <details class="lp-faq-has-video"><summary>Wer kann die Fotos sehen?</summary><div class="lp-faq-body"><p>Nur Gäste mit eurem Album-Link. Standardmäßig ist euer Album ein gemeinsames Album: Alle Gäste sehen alle Fotos. Wollt ihr das nicht, schaltet ihr es mit einem Klick um, dann sieht jeder Gast nur seine eigenen Fotos. Auf Wunsch prüft ihr neue Fotos, bevor sie erscheinen. Alle Fotos seht ihr immer.</p><button type="button" class="lp-faq-video js-faq-video" data-video="/fragen/q21-wer-kann-meine-fotos-sehen.mp4" data-title="Wer kann meine Fotos sehen?"><img src="/fragen/q21-wer-kann-meine-fotos-sehen.webp" width="540" height="960" alt="" loading="lazy"><span class="lp-faq-video-play" aria-hidden="true"></span><span class="lp-faq-video-text"><strong>Antwort im Video</strong><span>30 Sek. · mit Ton</span></span></button></div></details>
+      <details class="lp-faq-has-video"><summary>Muss ich zum Testen Zahlungsdaten angeben?</summary><div class="lp-faq-body"><p>Nein. Für den Test mit 25 Fotos braucht ihr nur eine E-Mail-Adresse und ein Passwort. Bezahlt wird erst, wenn ihr das volle Album bucht.</p><button type="button" class="lp-faq-video js-faq-video" data-video="/fragen/q25-vorher-ausprobieren.mp4" data-title="Kann ich FinalSnap vorher ausprobieren?"><img src="/fragen/q25-vorher-ausprobieren.webp" width="540" height="960" alt="" loading="lazy"><span class="lp-faq-video-play" aria-hidden="true"></span><span class="lp-faq-video-text"><strong>Antwort im Video</strong><span>30 Sek. · mit Ton</span></span></button></div></details>
+      <details class="lp-faq-has-video"><summary>Wo werden die Fotos gespeichert?</summary><div class="lp-faq-body"><p>Auf Servern in Deutschland. Standortdaten werden aus den Fotos entfernt, die Originale bleiben in voller Auflösung erhalten.</p><button type="button" class="lp-faq-video js-faq-video" data-video="/fragen/q23-wo-werden-die-fotos-gespeichert.mp4" data-title="Wo werden die Fotos gespeichert?"><img src="/fragen/q23-wo-werden-die-fotos-gespeichert.webp" width="540" height="960" alt="" loading="lazy"><span class="lp-faq-video-play" aria-hidden="true"></span><span class="lp-faq-video-text"><strong>Antwort im Video</strong><span>30 Sek. · mit Ton</span></span></button></div></details>
+      <details class="lp-faq-has-video"><summary>Wie viele Fotos passen hinein?</summary><div class="lp-faq-body"><p>Es gibt keine feste Anzahl. Ihr habt bis zu 25 GB Speicher – je nach Dateigröße grob 4.000 Fotos.</p><button type="button" class="lp-faq-video js-faq-video" data-video="/fragen/q26-wie-viele-fotos-hochladen.mp4" data-title="Wie viele Fotos kann ich hochladen?"><img src="/fragen/q26-wie-viele-fotos-hochladen.webp" width="540" height="960" alt="" loading="lazy"><span class="lp-faq-video-play" aria-hidden="true"></span><span class="lp-faq-video-text"><strong>Antwort im Video</strong><span>30 Sek. · mit Ton</span></span></button></div></details>
+      <details class="lp-faq-has-video"><summary>Wie lange bleibt das Album online?</summary><div class="lp-faq-body"><p>90 Tage ab dem Tag eurer Feier. Bis dahin könnt ihr alles herunterladen, danach wird das Album automatisch gelöscht.</p><button type="button" class="lp-faq-video js-faq-video" data-video="/fragen/q13-wie-lange-werden-fotos-gespeichert.mp4" data-title="Wie lange werden meine Fotos gespeichert?"><img src="/fragen/q13-wie-lange-werden-fotos-gespeichert.webp" width="540" height="960" alt="" loading="lazy"><span class="lp-faq-video-play" aria-hidden="true"></span><span class="lp-faq-video-text"><strong>Antwort im Video</strong><span>30 Sek. · mit Ton</span></span></button></div></details>
+      <details class="lp-faq-has-video"><summary>Was kostet FinalSnap?</summary><div class="lp-faq-body"><p>Testen mit bis zu 25 Fotos ist kostenlos. Das volle Album kostet einmalig 49,90 € inkl. 19 % USt. pro Feier – ohne Abo. Mit dem Code eines FinalSnap-Partners spart ihr 10 € auf euer erstes Album.</p><button type="button" class="lp-faq-video js-faq-video" data-video="/fragen/q24-was-kostet-finalsnap.mp4" data-title="Was kostet FinalSnap?"><img src="/fragen/q24-was-kostet-finalsnap.webp" width="540" height="960" alt="" loading="lazy"><span class="lp-faq-video-play" aria-hidden="true"></span><span class="lp-faq-video-text"><strong>Antwort im Video</strong><span>30 Sek. · mit Ton</span></span></button></div></details>
+      <p class="lp-faq-more"><a class="button secondary" href="/fragen">Alle 31 Fragen im Video <span aria-hidden="true">→</span></a></p>
     </section>
 
     <!-- 10. Dienstleister -->
@@ -263,7 +264,7 @@
       <a href="https://de.trustpilot.com/review/finalsnap.de" target="_blank" rel="noopener" aria-label="FinalSnap auf Trustpilot bewerten"><svg class="lp-social-tp" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.6 7.3L12 17.6l-6.2 3.9 1.6-7.3L2 9.5l7.1-.6z"/></svg><span>Trustpilot</span></a>
     </div>
     <span>FinalSnap · Alle Fotos eurer Gäste. In einem Album.</span>
-    <span><a href="/?cookies=1" id="marketing-settings">Cookie-Einstellungen</a> · <a href="/partner">Dienstleister finden</a> · <a href="/partner/anmelden">Partnerprogramm für Dienstleister</a> · <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a> · <a href="/bedingungen">Leistungsbedingungen</a> · <a href="mailto:info@finalsnap.de">Kontakt</a></span>
+    <span><a href="/?cookies=1" id="marketing-settings">Cookie-Einstellungen</a> · <a href="/fragen">Fragen im Video</a> · <a href="/partner">Dienstleister finden</a> · <a href="/partner/anmelden">Partnerprogramm für Dienstleister</a> · <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a> · <a href="/bedingungen">Leistungsbedingungen</a> · <a href="mailto:info@finalsnap.de">Kontakt</a></span>
   </footer>
 
   <aside id="marketing-choice" class="fs-consent" hidden aria-label="Optionale Werbung">
@@ -277,6 +278,12 @@
     </div>
   </aside>
   <script src="/partner-ref.js"></script>
+  <dialog id="faq-video-dialog" class="lp-video-dialog" aria-label="Video">
+    <button type="button" class="lp-video-dialog-close" aria-label="Video schließen">×</button>
+    <video controls playsinline preload="none"></video>
+    <div class="lp-video-dialog-bar"><p class="lp-video-dialog-title"></p><button type="button" class="lp-video-dialog-next">Nächste Frage <span aria-hidden="true">→</span></button></div>
+  </dialog>
   <script src="/landing.js"></script>
+  <script src="/faq-videos.js"></script>
 </body>
 </html>
