@@ -34,6 +34,18 @@
         <li><strong>Weitergeben</strong><span>Link oder Code ins Angebot, in die Vertragsmail oder aufs Infoblatt. Eure Paare sehen beim Öffnen direkt, dass sie über euch sparen.</span></li>
       </ol>
     </section>
+    <section class="partner-videos" aria-labelledby="partner-videos-titel">
+      <h2 id="partner-videos-titel">Kurz erklärt – von mir persönlich</h2>
+      <p>Ich bin Matthias, Hochzeitsfotograf aus Gütersloh und Gründer von FinalSnap. Hier beantworte ich die häufigsten Fragen in jeweils rund 30 Sekunden.</p>
+      <div class="partner-video-grid">
+        <button type="button" class="partner-video js-faq-video" data-video="/fragen/partner-p01-wer-kann-partner-werden.mp4" data-title="Wer kann Partner werden?"><span class="partner-video-cover"><img src="/fragen/partner-p01-wer-kann-partner-werden.webp" width="540" height="960" alt="" loading="lazy"><span class="partner-video-play" aria-hidden="true"></span></span><span class="partner-video-title">Wer kann Partner werden?</span></button>
+        <button type="button" class="partner-video js-faq-video" data-video="/fragen/partner-p02-was-kostet-die-partnerschaft.mp4" data-title="Was kostet mich die Partnerschaft?"><span class="partner-video-cover"><img src="/fragen/partner-p02-was-kostet-die-partnerschaft.webp" width="540" height="960" alt="" loading="lazy"><span class="partner-video-play" aria-hidden="true"></span></span><span class="partner-video-title">Was kostet mich die Partnerschaft?</span></button>
+        <button type="button" class="partner-video js-faq-video" data-video="/fragen/partner-p04-wie-profitieren-meine-kunden.mp4" data-title="Wie profitieren meine Kunden?"><span class="partner-video-cover"><img src="/fragen/partner-p04-wie-profitieren-meine-kunden.webp" width="540" height="960" alt="" loading="lazy"><span class="partner-video-play" aria-hidden="true"></span></span><span class="partner-video-title">Wie profitieren meine Kunden?</span></button>
+        <button type="button" class="partner-video js-faq-video" data-video="/fragen/partner-p05-wie-empfehle-ich-weiter.mp4" data-title="Wie empfehle ich FinalSnap weiter?"><span class="partner-video-cover"><img src="/fragen/partner-p05-wie-empfehle-ich-weiter.webp" width="540" height="960" alt="" loading="lazy"><span class="partner-video-play" aria-hidden="true"></span></span><span class="partner-video-title">Wie empfehle ich FinalSnap weiter?</span></button>
+        <button type="button" class="partner-video js-faq-video" data-video="/fragen/partner-p07-warum-pruefst-du-jeden-partner.mp4" data-title="Warum prüfst du jeden Partner?"><span class="partner-video-cover"><img src="/fragen/partner-p07-warum-pruefst-du-jeden-partner.webp" width="540" height="960" alt="" loading="lazy"><span class="partner-video-play" aria-hidden="true"></span></span><span class="partner-video-title">Warum prüfst du jeden Partner?</span></button>
+        <button type="button" class="partner-video js-faq-video" data-video="/fragen/partner-p08-langfristige-vision.mp4" data-title="Wohin soll das Partnerprogramm gehen?"><span class="partner-video-cover"><img src="/fragen/partner-p08-langfristige-vision.webp" width="540" height="960" alt="" loading="lazy"><span class="partner-video-play" aria-hidden="true"></span></span><span class="partner-video-title">Wohin soll das Partnerprogramm gehen?</span></button>
+      </div>
+    </section>
     <h2 class="partner-form-title">Jetzt kostenlos anmelden</h2>
     <form class="partner-form" id="partner-form" enctype="multipart/form-data" novalidate>
       <label class="full" for="company">Name eures Unternehmens *<input id="company" name="company" maxlength="80" required autocomplete="organization"></label>
@@ -70,6 +82,12 @@
     </section>
   </main>
   <footer class="legal-footer"><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a> · <a href="https://www.instagram.com/finalsnap.de/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.tiktok.com/@finalsnap.de" target="_blank" rel="noopener">TikTok</a></footer>
+  <dialog id="faq-video-dialog" class="partner-video-dialog" aria-label="Video">
+    <button type="button" class="partner-video-dialog-close lp-video-dialog-close" aria-label="Video schließen">×</button>
+    <video controls playsinline preload="none"></video>
+    <div class="partner-video-dialog-bar"><p class="lp-video-dialog-title"></p><button type="button" class="lp-video-dialog-next">Nächste Frage <span aria-hidden="true">→</span></button></div>
+  </dialog>
   <script src="/partner-signup.js"></script>
+  <script src="/faq-videos.js"></script>
 </body>
 </html>
