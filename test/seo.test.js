@@ -44,5 +44,7 @@ test('robots, sitemap, link previews and a directory reachable only by link',asy
     assert.doesNotMatch(landing,/lp-founder"/);
     const partnerPage=(await get('/partner/anmelden')).text.replace(/<[^>]+>/g,' ');
     assert.doesNotMatch(partnerPage,/\b(euer|eure|euren|eurem|euch)\b/i);
+    // Never gendered forms anywhere on the public pages.
+    for(const page of ['/','/fragen','/partner','/partner/anmelden','/datenschutz'])assert.doesNotMatch((await get(page)).text,/[a-zäöü](:|\*|_)in(nen)?\b|[a-zäöüß]Innen\b/,page);
   } finally { server.close(); app.locals.db?.close?.(); fs.rmSync(root,{recursive:true,force:true}); }
 });

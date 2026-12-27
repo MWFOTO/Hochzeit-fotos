@@ -15,7 +15,7 @@
     const draw = data => {
       mount.replaceChildren(el('h3', 'Dienstleister in eurer Nähe'));
       if (!data.postcode) {
-        mount.append(el('p', 'Gebt die Postleitzahl eurer Location an – dann zeigen wir euch Fotograf:innen, DJs, Floristik und mehr aus eurer Region.'));
+        mount.append(el('p', 'Gebt die Postleitzahl eurer Location an – dann zeigen wir euch Fotografen, DJs, Floristik und mehr aus eurer Region.'));
       } else if (!data.partners.length) {
         mount.append(el('p', `Für ${data.postcode} gibt es noch keine Partner. Wir bauen das Verzeichnis gerade auf.`));
       } else {
