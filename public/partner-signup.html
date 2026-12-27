@@ -19,7 +19,7 @@
       <h1>Schenkt euren Paaren alle Fotos ihrer Gäste</h1>
       <p>Ihr begleitet Hochzeiten und Feiern beruflich als Fotograf:in, Location, DJ oder Planer:in? Empfehlt euren Paaren FinalSnap: Die Gäste laden ihre Handyfotos per QR-Code in ein gemeinsames Album – ohne App, ohne Konto. Mit eurem Code sparen eure Paare 10 € auf ihr erstes Album. Als Dankeschön bekommt ihr für jede Buchung 10 € Guthaben, das ihr als Gutschein an eure Kund:innen weiterschenken könnt.</p>
       <p class="partner-only-note"><strong>Nur für Dienstleister:</strong> Das Partnerprogramm richtet sich an Unternehmen, Selbstständige und Freiberufler rund um Hochzeiten und Feiern – nicht an Privatpersonen.</p>
-      <div class="actions"><a class="button primary" href="#partner-form">Kostenlos Partner werden</a><a class="button secondary" href="/#ablauf" target="_blank" rel="noopener">So funktioniert FinalSnap ↗</a></div>
+      <div class="actions"><a class="button primary" href="#partner-form">Kostenlos Partner werden</a><a class="button secondary" href="#partner-infos">Partnerinfos per E-Mail</a></div>
     </section>
     <section class="partner-benefits" aria-label="Vorteile">
       <article><h2>Mehr für eure Paare</h2><p>Zu euren Bildern kommen die Schnappschüsse aller Gäste dazu: der Tanz, die Tischgespräche, die Momente, in denen ihr gerade woanders seid. Eure Paare bekommen alles in einem Album.</p></article>
@@ -45,6 +45,21 @@
         <button type="button" class="partner-video js-faq-video" data-video="/fragen/partner-p07-warum-pruefst-du-jeden-partner.mp4" data-title="Warum prüfst du jeden Partner?"><span class="partner-video-cover"><img src="/fragen/partner-p07-warum-pruefst-du-jeden-partner.webp" width="540" height="960" alt="" loading="lazy"><span class="partner-video-play" aria-hidden="true"></span></span><span class="partner-video-title">Warum prüfst du jeden Partner?</span></button>
         <button type="button" class="partner-video js-faq-video" data-video="/fragen/partner-p08-langfristige-vision.mp4" data-title="Wohin soll das Partnerprogramm gehen?"><span class="partner-video-cover"><img src="/fragen/partner-p08-langfristige-vision.webp" width="540" height="960" alt="" loading="lazy"><span class="partner-video-play" aria-hidden="true"></span></span><span class="partner-video-title">Wohin soll das Partnerprogramm gehen?</span></button>
       </div>
+    </section>
+    <section class="partner-info-request" id="partner-infos" aria-labelledby="partner-infos-titel">
+      <div class="partner-info-copy">
+        <h2 id="partner-infos-titel">Erst mal in Ruhe anschauen?</h2>
+        <p>Ich schicke dir die Partnerinfos per E-Mail: wie FinalSnap für Gäste aussieht, was deine Kund:innen sparen und wie das Guthaben funktioniert. Eine E-Mail, kein Newsletter.</p>
+      </div>
+      <form class="partner-form partner-info-form" id="partner-info-form" novalidate>
+        <label for="info-company">Unternehmen *<input id="info-company" name="company" maxlength="80" required autocomplete="organization"></label>
+        <label for="info-name">Dein Name<input id="info-name" name="contactName" maxlength="80" autocomplete="name"></label>
+        <label class="full" for="info-email">E-Mail *<input id="info-email" name="email" type="email" maxlength="120" required autocomplete="email"></label>
+        <label class="trap" aria-hidden="true">Bitte leer lassen<input name="website_confirm" tabindex="-1" autocomplete="off"></label>
+        <label class="check-label full"><input type="checkbox" id="info-updates" name="updates"><span>Ja, ich möchte per E-Mail über neue FinalSnap-Partnerangebote informiert werden. Absender ist Matthias Wendland (FinalSnap). Ich kann mich jederzeit über den Link in jeder E-Mail wieder abmelden. Mehr in der <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a>.</span></label>
+        <div class="full actions"><button class="primary" type="submit" id="info-submit">Partnerinfos per E-Mail anfordern</button></div>
+        <p class="full" id="info-status" role="status" aria-live="polite"></p>
+      </form>
     </section>
     <h2 class="partner-form-title">Jetzt kostenlos anmelden</h2>
     <form class="partner-form" id="partner-form" enctype="multipart/form-data" novalidate>
