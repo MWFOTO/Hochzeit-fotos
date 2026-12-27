@@ -433,3 +433,10 @@
   .lp-q-cover .lp-faq-video-play { width: 38px; height: 38px; }
   .lp-q-cover .lp-faq-video-play::after { left: 14px; top: 11px; border-width: 8px 0 8px 12px; }
 }
+/* Trustpilot-Bewertung (statisch, ohne Fremd-Skript) */
+.lp-rating { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 14px; border-radius: 999px; background: #ffffff0d; border: 1px solid #ffffff1f; color: var(--lp-muted); font-size: .92rem; text-decoration: none; }
+.lp-rating:hover { border-color: #00b67a; color: var(--lp-text); }
+.lp-rating strong { color: var(--lp-text); font-weight: 600; }
+.lp-rating-stars { color: #00b67a; letter-spacing: 1px; font-size: 1.05rem; line-height: 1; }
+.lp-intro-video .lp-signature { margin: -6px 0 22px; }
+.lp-footer-ai { font-size: .8rem; opacity: .7; }

@@ -277,7 +277,8 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
 
   // ---- Öffentliche Seiten ----
   const pub = path.join(__dirname, 'public');
-  app.get('/partner', (req, res) => res.sendFile(path.join(pub, 'partner.html')));
+  // Verzeichnis vorerst nur per Link: nirgends verlinkt und für Suchmaschinen gesperrt, bis genug Partner eingetragen sind.
+  app.get('/partner', (req, res) => { res.set('X-Robots-Tag', 'noindex, nofollow'); res.sendFile(path.join(pub, 'partner.html')); });
   app.get('/partner/anmelden', (req, res) => res.sendFile(path.join(pub, 'partner-signup.html')));
   app.get('/ops/partners', partnerAdminRequired, (req, res) => res.sendFile(path.join(pub, 'partners-admin.html')));
 
