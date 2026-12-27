@@ -74,7 +74,7 @@
     const card = el('section', undefined, 'pa-card pa-code');
     card.append(el('span', 'DEIN CODE', 'eyebrow'));
     const code = el('p', p.referralCode, 'pa-code-value'); card.append(code);
-    card.append(el('p', `Deine Kund:innen sparen damit ${euro(view.rules.discountCents)} auf ihr erstes Album. Für jede Buchung bekommst du ${euro(view.rules.creditPerBookingCents)} Guthaben.`, 'pa-muted'));
+    card.append(el('p', `Deine Kunden sparen damit ${euro(view.rules.discountCents)} auf ihr erstes Album. Für jede Buchung bekommst du ${euro(view.rules.creditPerBookingCents)} Guthaben.`, 'pa-muted'));
     const actions = el('div', undefined, 'pa-actions-grid');
     const t = shareTexts(p);
     actions.append(
@@ -113,7 +113,7 @@
     // Gutschein erstellen
     const make = el('div', undefined, 'pa-make');
     make.append(el('h3', 'Gutschein erstellen'));
-    make.append(el('p', 'Schenk deinen Kund:innen einen Teil ihres Albums oder ein ganzes. Oder nutz den Gutschein für ein eigenes Album.', 'pa-muted'));
+    make.append(el('p', 'Schenk deinen Kunden einen Teil ihres Albums oder ein ganzes. Oder nutz den Gutschein für ein eigenes Album.', 'pa-muted'));
     const max = Math.min(r.voucherMaxCents, Math.floor(c.balanceCents / 100) * 100);
     if (max < r.voucherMinCents) {
       make.append(el('p', `Ab ${euro(r.voucherMinCents)} Guthaben kannst du Gutscheine erstellen.`, 'small'));

@@ -10,21 +10,21 @@ const QRCode = require('qrcode');
 const { validSubscription } = require('./guest-reminders');
 
 const PARTNER_CATEGORIES = {
-  photographer: 'Fotograf:in',
-  videographer: 'Videograf:in',
+  photographer: 'Fotograf',
+  videographer: 'Videograf',
   location: 'Location',
   music: 'DJ & Musik',
   flowers: 'Floristik & Deko',
   cake: 'Konditorei & Catering',
   planner: 'Hochzeits- & Eventplanung',
-  officiant: 'Freie Trauung & Redner:in',
+  officiant: 'Freie Trauung & Redner',
   styling: 'Styling, Haare & Make-up',
   other: 'Weitere Dienstleister'
 };
 // Modell (Matthias, 22.12.2026): kein Geld für Partner, sondern Guthaben. Wer mit einem Partner-Code kommt,
 // spart einmalig 10 € auf das erste eigene Album (auch der Partner selbst). Für jedes Paar, das mit dem Code
 // bucht und bezahlt, bekommt der Partner 10 € Guthaben. Das Guthaben gibt er über Gutscheine aus:
-// an seine Kund:innen weiterschenken oder selbst nutzen, auch angespart bis zum ganzen Album. Keine Auszahlung.
+// an seine Kunden weiterschenken oder selbst nutzen, auch angespart bis zum ganzen Album. Keine Auszahlung.
 const REFERRAL_DISCOUNT_CENTS = 1000;
 const CREDIT_PER_BOOKING_CENTS = 1000;
 // Vor dem Guthaben-Modell: je 3 Empfehlungen ein Gratis-Album. Bereits eingelöste Gratis-Alben zählen als 30 € ausgegeben.
@@ -277,7 +277,8 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
 
   // ---- Öffentliche Seiten ----
   const pub = path.join(__dirname, 'public');
-  app.get('/partner', (req, res) => res.sendFile(path.join(pub, 'partner.html')));
+  // Verzeichnis vorerst nur per Link: nirgends verlinkt und für Suchmaschinen gesperrt, bis genug Partner eingetragen sind.
+  app.get('/partner', (req, res) => { res.set('X-Robots-Tag', 'noindex, nofollow'); res.sendFile(path.join(pub, 'partner.html')); });
   app.get('/partner/anmelden', (req, res) => res.sendFile(path.join(pub, 'partner-signup.html')));
   app.get('/ops/partners', partnerAdminRequired, (req, res) => res.sendFile(path.join(pub, 'partners-admin.html')));
 
@@ -333,7 +334,7 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
       `Hallo ${data.contactName},`, '',
       `danke, dass du FinalSnap unterstützen möchtest! Deine Anmeldung für „${data.company}“ ist bei uns angekommen.`,
       'Wir schauen sie uns persönlich an, meist innerhalb von zwei Werktagen. Sobald dein Eintrag freigeschaltet ist, bekommst du eine E-Mail mit deinem persönlichen Code und einem Link für deine Paare.',
-      `Mit dem Code sparen deine Paare ${euroText(REFERRAL_DISCOUNT_CENTS)} auf ihr erstes Album. Für jede Buchung bekommst du ${euroText(CREDIT_PER_BOOKING_CENTS)} Guthaben, das du als Gutschein an deine Kund:innen weitergeben oder selbst nutzen kannst.`, '',
+      `Mit dem Code sparen deine Paare ${euroText(REFERRAL_DISCOUNT_CENTS)} auf ihr erstes Album. Für jede Buchung bekommst du ${euroText(CREDIT_PER_BOOKING_CENTS)} Guthaben, das du als Gutschein an deine Kunden weitergeben oder selbst nutzen kannst.`, '',
       'Fragen? Antworte einfach auf diese E-Mail oder schreib an info@finalsnap.de.', '',
       'Viele Grüße', 'Matthias von FinalSnap'
     ].join('\n') });
@@ -355,14 +356,14 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
       `Alle Fragen im Video: ${o}/fragen`, '',
       'WAS HAST DU ALS PARTNER DAVON?',
       '- Ein kostenloser Eintrag im FinalSnap-Partnerverzeichnis. Paare aus deiner Region sehen dich, wenn sie ihre Feier anlegen.',
-      `- Mit deinem Code sparen deine Kund:innen ${euroText(REFERRAL_DISCOUNT_CENTS)}. Ein Album kostet dann einmalig ${euroText(basePriceCents - REFERRAL_DISCOUNT_CENTS)} statt ${euroText(basePriceCents)}.`,
-      `- Für jede bezahlte Buchung mit deinem Code bekommst du ${euroText(CREDIT_PER_BOOKING_CENTS)} Guthaben. Daraus machst du Gutscheine für deine Kund:innen oder sparst auf ein eigenes Album. Eine Auszahlung in Geld gibt es nicht.`,
+      `- Mit deinem Code sparen deine Kunden ${euroText(REFERRAL_DISCOUNT_CENTS)}. Ein Album kostet dann einmalig ${euroText(basePriceCents - REFERRAL_DISCOUNT_CENTS)} statt ${euroText(basePriceCents)}.`,
+      `- Für jede bezahlte Buchung mit deinem Code bekommst du ${euroText(CREDIT_PER_BOOKING_CENTS)} Guthaben. Daraus machst du Gutscheine für deine Kunden oder sparst auf ein eigenes Album. Eine Auszahlung in Geld gibt es nicht.`,
       '- Keine Kosten, keine Mindestmenge, keine Vertragslaufzeit.',
-      '- Du bekommst keine Daten deiner Kund:innen und sie keine von dir. Du siehst nur, dass mit deinem Code gebucht wurde.', '',
+      '- Du bekommst keine Daten deiner Kunden und sie keine von dir. Du siehst nur, dass mit deinem Code gebucht wurde.', '',
       'SO STARTEST DU',
       `1. Anmelden, das dauert zwei Minuten: ${o}/partner/anmelden#partner-form`,
       '2. Ich prüfe jeden Eintrag persönlich, meist innerhalb von zwei Werktagen.',
-      '3. Du bekommst deinen Code und einen fertigen Link für deine Kund:innen.', '',
+      '3. Du bekommst deinen Code und einen fertigen Link für deine Kunden.', '',
       `Kurze Videos von mir zum Partnerprogramm: ${o}/partner/anmelden#partner-videos-titel`, '',
       'Lieber persönlich sprechen? Antworte einfach auf diese E-Mail, dann melde ich mich bei dir.', '',
       'Viele Grüße', 'Matthias von FinalSnap'
@@ -490,8 +491,8 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
         `dein Eintrag „${partner.company}“ ist jetzt im FinalSnap-Partnerverzeichnis sichtbar:`, `${baseUrl.origin}/partner?plz=${partner.postcode}`, '',
         `Dein persönlicher Empfehlungs-Code: ${next.referral_code}`,
         `Deine Paare sparen damit ${euroText(REFERRAL_DISCOUNT_CENTS)} auf ihr erstes FinalSnap-Album. Du selbst übrigens auch: Gib den Code einfach bei deinem ersten eigenen Album ein.`,
-        `Als Dankeschön bekommst du für jedes Paar, das mit deinem Code bucht, ${euroText(CREDIT_PER_BOOKING_CENTS)} Guthaben. Daraus erstellst du Gutscheine: zum Weiterschenken an deine Kund:innen oder für ein eigenes Album. Du kannst auch ansparen, bis ein ganzes Album bezahlt ist.`,
-        `Direkter Link für deine Kund:innen: ${baseUrl.origin}/?ref=${encodeURIComponent(next.referral_code)}`,
+        `Als Dankeschön bekommst du für jedes Paar, das mit deinem Code bucht, ${euroText(CREDIT_PER_BOOKING_CENTS)} Guthaben. Daraus erstellst du Gutscheine: zum Weiterschenken an deine Kunden oder für ein eigenes Album. Du kannst auch ansparen, bis ein ganzes Album bezahlt ist.`,
+        `Direkter Link für deine Kunden: ${baseUrl.origin}/?ref=${encodeURIComponent(next.referral_code)}`,
         'Wer den Link öffnet, sieht sofort, dass er über dich spart. Der Code wird automatisch übernommen.', '',
         'Vorlage zum Weitergeben (z. B. für Angebot oder Vertragsmail):', '---',
         `Tipp für eure Gästefotos: Mit FinalSnap laden eure Gäste ihre Handyfotos per QR-Code in ein gemeinsames Album – ohne App und ohne Anmeldung. Mit meinem Code ${next.referral_code} spart ihr ${euroText(REFERRAL_DISCOUNT_CENTS)} auf euer erstes Album: ${baseUrl.origin}/?ref=${encodeURIComponent(next.referral_code)}`, '---', '',
@@ -530,7 +531,7 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
         `Hallo ${partner.contact_name},`, '',
         `gerade hat ein Paar mit deinem Code ${partner.referral_code} FinalSnap gebucht. Danke für deine Empfehlung!`,
         `Dafür bekommst du ${euroText(CREDIT_PER_BOOKING_CENTS)} Guthaben. Dein Guthaben jetzt: ${euroText(r.availableCents)}.`, '',
-        `Im Partnerbereich machst du daraus Gutscheine für deine Kund:innen oder für dich: ${baseUrl.origin}/partner/konto`, '',
+        `Im Partnerbereich machst du daraus Gutscheine für deine Kunden oder für dich: ${baseUrl.origin}/partner/konto`, '',
         'Viele Grüße', 'Matthias von FinalSnap'
       ].join('\n') });
       await pushToPartner(partner.id, { title: 'Neue Buchung mit deinem Code 🎉', body: `+${euroText(CREDIT_PER_BOOKING_CENTS)} Guthaben. Stand jetzt: ${euroText(r.availableCents)}.` });

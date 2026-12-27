@@ -24,7 +24,7 @@
       card.append(element('div','★'.repeat(review.rating)+'☆'.repeat(5-review.rating)));
       card.lastChild.className='review-stars';
       card.append(element('p',review.message));
-      card.append(element('p',`Gastgeber/in · ${new Date(review.created_at).toLocaleDateString('de-DE')}`));
+      card.append(element('p',`Gastgeber · ${new Date(review.created_at).toLocaleDateString('de-DE')}`));
       card.lastChild.className='review-date';list.append(card);
     }
   }
