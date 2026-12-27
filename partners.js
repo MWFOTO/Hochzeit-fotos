@@ -32,6 +32,7 @@ const LEGACY_FREE_ALBUM_CENTS = 3000;
 const VOUCHER_MIN_CENTS = 500;
 const VOUCHER_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const euroText = cents => `${(cents / 100).toFixed(2).replace('.', ',')} €`;
+const UPDATES_CONSENT_TEXT = 'Ja, ich möchte per E-Mail über neue FinalSnap-Partnerangebote informiert werden. Absender ist Matthias Wendland (FinalSnap). Ich kann mich jederzeit über den Link in jeder E-Mail wieder abmelden.';
 const LIMITS = { company:80, contactName:80, email:120, phone:40, website:200, description:600, city:60 };
 
 const clean = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -96,6 +97,10 @@ function setupPartnerTables(db) {
       created_at INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS partner_push_subscriptions_partner ON partner_push_subscriptions(partner_id);`);
   if (!columns.has('partner_voucher_id')) db.exec('ALTER TABLE events ADD COLUMN partner_voucher_id TEXT');
+  db.exec(`CREATE TABLE IF NOT EXISTS partner_info_requests (
+    id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, contact_name TEXT NOT NULL DEFAULT '', company TEXT NOT NULL,
+    token TEXT UNIQUE NOT NULL, created_at INTEGER NOT NULL, last_sent_at INTEGER NOT NULL,
+    updates_consent_text TEXT, updates_requested_at INTEGER, updates_confirmed_at INTEGER, unsubscribed_at INTEGER);`);
 }
 
 function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, loginRequired, owner, partnerAdminRequired, adminEmails, basePriceCents, unlockFreeEvent, expireOpenCheckouts = async () => true, push = null }) {
@@ -334,6 +339,101 @@ function createPartnerProgram({ app, db, cfg, baseUrl, mailer, fail, wrap, login
     ].join('\n') });
     res.status(201).json({ success: true, message: 'Danke! Wir prüfen deine Anmeldung und melden uns per E-Mail, sobald dein Eintrag freigeschaltet ist.' });
   }));
+
+  // ---- Partnerinfos per E-Mail (einmalig angefordert, getrennt von freiwilligen Updates) ----
+  const infoLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Zu viele Anfragen. Bitte versuch es später noch einmal.' } });
+  const infoLinkLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false });
+  const INFO_RESEND_MS = 24 * 60 * 60 * 1000;
+  function infoMail(name) {
+    const o = baseUrl.origin;
+    return [
+      name ? `Hallo ${name},` : 'Hallo,', '',
+      'danke für dein Interesse an FinalSnap! Hier sind die Infos zum Partnerprogramm.', '',
+      'WAS IST FINALSNAP?',
+      'Die Gäste scannen auf der Feier einen QR-Code und laden ihre Handyfotos in ein gemeinsames Album. Ohne App und ohne Konto. Die Fotos liegen auf Servern in Deutschland.',
+      `So sieht das für Gäste aus: ${o}/#ablauf`,
+      `Alle Fragen im Video: ${o}/fragen`, '',
+      'WAS HAST DU ALS PARTNER DAVON?',
+      '- Ein kostenloser Eintrag im FinalSnap-Partnerverzeichnis. Paare aus deiner Region sehen dich, wenn sie ihre Feier anlegen.',
+      `- Mit deinem Code sparen deine Kund:innen ${euroText(REFERRAL_DISCOUNT_CENTS)}. Ein Album kostet dann einmalig ${euroText(basePriceCents - REFERRAL_DISCOUNT_CENTS)} statt ${euroText(basePriceCents)}.`,
+      `- Für jede bezahlte Buchung mit deinem Code bekommst du ${euroText(CREDIT_PER_BOOKING_CENTS)} Guthaben. Daraus machst du Gutscheine für deine Kund:innen oder sparst auf ein eigenes Album. Eine Auszahlung in Geld gibt es nicht.`,
+      '- Keine Kosten, keine Mindestmenge, keine Vertragslaufzeit.',
+      '- Du bekommst keine Daten deiner Kund:innen und sie keine von dir. Du siehst nur, dass mit deinem Code gebucht wurde.', '',
+      'SO STARTEST DU',
+      `1. Anmelden, das dauert zwei Minuten: ${o}/partner/anmelden#partner-form`,
+      '2. Ich prüfe jeden Eintrag persönlich, meist innerhalb von zwei Werktagen.',
+      '3. Du bekommst deinen Code und einen fertigen Link für deine Kund:innen.', '',
+      `Kurze Videos von mir zum Partnerprogramm: ${o}/partner/anmelden#partner-videos-titel`, '',
+      'Lieber persönlich sprechen? Antworte einfach auf diese E-Mail, dann melde ich mich bei dir.', '',
+      'Viele Grüße', 'Matthias von FinalSnap'
+    ].join('\n');
+  }
+  app.post('/api/partners/info-request', infoLimit, wrap(async (req, res) => {
+    const body = req.body || {};
+    const done = { success: true, message: 'Danke! Die Partnerinfos sind unterwegs. Schau in ein paar Minuten in dein Postfach.' };
+    if (clean(body.website_confirm, 20)) return res.status(201).json(done);
+    const data = { company: clean(body.company, LIMITS.company), contactName: clean(body.contactName, LIMITS.contactName), email: clean(body.email, LIMITS.email).toLowerCase() };
+    const wantsUpdates = body.updates === true || body.updates === 'true';
+    if (data.company.length < 2) return fail(res, 400, 'Bitte den Namen deines Unternehmens angeben.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return fail(res, 400, 'Bitte eine gültige E-Mail-Adresse angeben.');
+    const now = Date.now();
+    let row = db.prepare('SELECT * FROM partner_info_requests WHERE email=?').get(data.email);
+    // Schutz vor Mail-Flut an fremde Adressen: höchstens eine Info-Mail pro Adresse und Tag.
+    if (row && now - row.last_sent_at < INFO_RESEND_MS) return res.status(201).json(done);
+    if (row) db.prepare('UPDATE partner_info_requests SET contact_name=?,company=?,last_sent_at=? WHERE id=?').run(data.contactName, data.company, now, row.id);
+    else {
+      db.prepare('INSERT INTO partner_info_requests (id,email,contact_name,company,token,created_at,last_sent_at) VALUES (?,?,?,?,?,?,?)')
+        .run(crypto.randomUUID(), data.email, data.contactName, data.company, crypto.randomBytes(24).toString('base64url'), now, now);
+    }
+    row = db.prepare('SELECT * FROM partner_info_requests WHERE email=?').get(data.email);
+    await notify({ to: data.email, subject: 'Deine FinalSnap-Partnerinfos', text: infoMail(data.contactName) });
+    const askUpdates = wantsUpdates && !(row.updates_confirmed_at && !row.unsubscribed_at);
+    if (askUpdates) {
+      db.prepare('UPDATE partner_info_requests SET updates_consent_text=?,updates_requested_at=? WHERE id=?').run(UPDATES_CONSENT_TEXT, now, row.id);
+      await notify({ to: data.email, subject: 'Bitte bestätigen: Neuigkeiten zum FinalSnap-Partnerprogramm', text: [
+        data.contactName ? `Hallo ${data.contactName},` : 'Hallo,', '',
+        'du möchtest per E-Mail über neue FinalSnap-Partnerangebote informiert werden. Bitte bestätige das mit einem Klick:',
+        `${baseUrl.origin}/partner/infos/bestaetigen?t=${row.token}`, '',
+        'Warst du das nicht? Dann ignoriere diese E-Mail einfach, du bekommst nichts weiter.', '',
+        'Viele Grüße', 'Matthias von FinalSnap'
+      ].join('\n') });
+    }
+    for (const to of adminEmails) await notify({ to, subject: `Partnerinfos angefordert: ${data.company}`, text: [
+      `${data.company} hat die Partnerinfos per E-Mail angefordert.`,
+      `Ansprechperson: ${data.contactName || '(nicht angegeben)'}, ${data.email}`,
+      `Weitere Neuigkeiten gewünscht: ${askUpdates ? 'ja, Bestätigung per Link steht noch aus' : 'nein'}`, '',
+      'Die Anfrage deckt genau diese eine Info-Mail und deine Antworten auf Rückfragen ab, keine Rundmails.'
+    ].join('\n') });
+    res.status(201).json(done);
+  }));
+  const infoRow = token => /^[A-Za-z0-9_-]{20,64}$/.test(String(token || '')) ? db.prepare('SELECT * FROM partner_info_requests WHERE token=?').get(String(token)) : null;
+  const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function infoPage(res, status, title, text, form) {
+    res.status(status).type('html').set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').send(`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · FinalSnap</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/partner.css"></head><body><header class="site-header"><a class="brand" href="/" aria-label="FinalSnap Startseite"><img src="/finalsnap-logo.webp" alt="FinalSnap" width="150" height="89"></a></header><main class="partner-page partner-info-result"><h1>${esc(title)}</h1><p>${esc(text)}</p>${form ? `<form method="post" action="${esc(form.action)}"><button class="primary" type="submit">${esc(form.label)}</button></form>` : '<p><a class="button secondary" href="/partner/anmelden">Zur Partnerseite</a></p>'}</main></body></html>`);
+  }
+  // Bestätigen und Abmelden erst per Klick auf den Knopf (POST), damit Link-Scanner im Postfach nichts auslösen.
+  app.get('/partner/infos/bestaetigen', (req, res) => {
+    const row = infoRow(req.query.t);
+    if (!row || !row.updates_requested_at) return infoPage(res, 404, 'Link ungültig', 'Dieser Bestätigungslink ist nicht mehr gültig.');
+    infoPage(res, 200, 'Neuigkeiten bestätigen', 'Mit dem Knopf bestätigst du, dass du per E-Mail über neue FinalSnap-Partnerangebote informiert werden möchtest. Abmelden geht jederzeit über den Link in jeder E-Mail.', { action: `/partner/infos/bestaetigen?t=${row.token}`, label: 'Ja, ich möchte Neuigkeiten bekommen' });
+  });
+  app.post('/partner/infos/bestaetigen', infoLinkLimit, (req, res) => {
+    const row = infoRow(req.query.t);
+    if (!row || !row.updates_requested_at) return infoPage(res, 404, 'Link ungültig', 'Dieser Bestätigungslink ist nicht mehr gültig.');
+    db.prepare('UPDATE partner_info_requests SET updates_confirmed_at=?,unsubscribed_at=NULL WHERE id=?').run(Date.now(), row.id);
+    infoPage(res, 200, 'Danke, bestätigt!', 'Du bekommst ab jetzt Neuigkeiten zum FinalSnap-Partnerprogramm per E-Mail. Abmelden geht jederzeit über den Link in jeder E-Mail.');
+  });
+  app.get('/partner/infos/abmelden', (req, res) => {
+    const row = infoRow(req.query.t);
+    if (!row) return infoPage(res, 404, 'Link ungültig', 'Dieser Abmeldelink ist nicht gültig.');
+    infoPage(res, 200, 'Von Neuigkeiten abmelden', 'Mit dem Knopf meldest du dich von E-Mails über neue FinalSnap-Partnerangebote ab.', { action: `/partner/infos/abmelden?t=${row.token}`, label: 'Abmelden' });
+  });
+  app.post('/partner/infos/abmelden', infoLinkLimit, (req, res) => {
+    const row = infoRow(req.query.t);
+    if (!row) return infoPage(res, 404, 'Link ungültig', 'Dieser Abmeldelink ist nicht gültig.');
+    db.prepare('UPDATE partner_info_requests SET unsubscribed_at=? WHERE id=?').run(Date.now(), row.id);
+    infoPage(res, 200, 'Abgemeldet', 'Du bekommst keine Neuigkeiten zum Partnerprogramm mehr per E-Mail.');
+  });
 
   // ---- Verwaltung ----
   app.get('/api/admin/partners', partnerAdminRequired, (req, res) => {
