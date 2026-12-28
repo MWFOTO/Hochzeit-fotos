@@ -53,6 +53,12 @@ async function webhook(type,object,id){
   return response.status;
 }
 test('Checkout retries the same album; refund decisions and dispute events are audited and control access',async()=>{
+  for(const page of ['/ops/payments','/ops/events','/ops/reviews','/ops/backups']){
+    const anonymous=await request(page,{headers:{Accept:'text/html'}});
+    assert.equal(anonymous.response.status,302);
+    assert.equal(anonymous.response.headers.get('location'),`/login?next=${encodeURIComponent(page)}`);
+  }
+  assert.equal((await request('/api/admin/payments',{headers:{Accept:'text/html'}})).response.status,401);
   const admin=await register('admin@finalsnap.de',{verified:false});
   assert.equal((await request('/ops/payments',{user:admin})).response.status,403);
   assert.equal((await request('/ops/backups',{user:admin})).response.status,403);

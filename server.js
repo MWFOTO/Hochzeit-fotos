@@ -569,7 +569,10 @@ function createApp(options = {}) {
   app.get('/api/event/:eventId/availability',(req,res)=>res.json({available:/^[a-z0-9][a-z0-9_-]{2,63}$/.test(req.params.eventId)&&!lookup(req.params.eventId)&&!fs.existsSync(path.join(root,req.params.eventId))}));
   function owner(req,res,next) { const e=lookup(req.params.eventId); if(!own(req,e)) return fail(res,404,'Event nicht gefunden.'); req.event=e; next(); }
   function paymentAdminRequired(req,res,next) {
-    if(!req.user)return fail(res,401,'Bitte anmelden.');
+    if(!req.user) {
+      if(req.method==='GET'&&!req.path.startsWith('/api/')&&req.accepts(['html','json'])==='html')return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
+      return fail(res,401,'Bitte anmelden.');
+    }
     const user=db.prepare('SELECT email_verified_at FROM users WHERE id=?').get(req.user.id);
     if(!user?.email_verified_at||!paymentAdminEmails.has(String(req.user.email||'').toLowerCase()))return fail(res,403,'Kein Zugriff auf die Zahlungsverwaltung.');
     next();
